@@ -145,7 +145,7 @@ export function PublicLayout() {
   const hideBottomDock = mobileMenuOpen || keyboardOpen;
 
   return (
-    <div className="min-h-[100dvh] flex flex-col bg-cream text-ink pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-0">
+    <div className="min-h-full min-h-[100dvh] flex flex-col bg-cream text-ink">
       {/* Demo mode indicator — ONLY visible when DEMO_MODE=true */}
       {config.demoMode && (
         <div className="bg-mango text-ink text-center text-xs font-semibold py-1.5 px-4">
@@ -163,8 +163,8 @@ export function PublicLayout() {
         </div>
       )}
 
-      {/* STICKY GLASS PILL NAVBAR: 56px compact on mobile (<1024px) with 12px side margin; 64px -> 56px on desktop */}
-      <header className="sticky top-0 z-40 px-3 lg:px-4 pt-2.5 lg:pt-4 pointer-events-none">
+      {/* STICKY/FIXED GLASS PILL NAVBAR: 56px compact on mobile (<1024px) with 12px side margin; 64px -> 56px on desktop */}
+      <header className="fixed top-0 inset-x-0 lg:sticky lg:top-0 z-40 px-3 lg:px-4 pt-2 lg:pt-4 pointer-events-none">
         <div
           className={`pointer-events-auto mx-auto max-w-[1200px] rounded-full transition-all duration-200 mobile-glass-bar h-[56px] ${
             scrolled ? 'lg:glass-cream-strong lg:h-[56px]' : 'lg:glass-cream lg:h-[64px]'
@@ -439,14 +439,14 @@ export function PublicLayout() {
         )}
       </AnimatePresence>
 
-      {/* MAIN CONTENT */}
-      <main className="flex-1 w-full">
+      {/* MAIN CONTENT: exact 72px (56px top bar + 16px) top clearance below 1024px */}
+      <main className="flex-1 w-full min-w-0 pt-[72px] lg:pt-0">
         <Outlet />
       </main>
 
-      {/* KOKUM MAROON FOOTER (compact & centred on mobile; ONLY place with tiny Admin link) */}
-      <footer className="bg-kokum text-cream/90 mt-12 lg:mt-16">
-        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-10 lg:pt-12 pb-8 text-center md:text-left">
+      {/* KOKUM MAROON FOOTER (compact & centred on mobile; bottom padding clears raised dock + 24px; ONLY place with tiny Admin link) */}
+      <footer className="bg-kokum text-cream/90 mt-8 lg:mt-16">
+        <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-10 lg:pt-12 pb-[calc(7.25rem+env(safe-area-inset-bottom))] lg:pb-8 text-center md:text-left">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pb-8 md:pb-10 border-b border-white/15">
             <div className="flex flex-col items-center md:items-start">
               <BrandLogo variant="light" />

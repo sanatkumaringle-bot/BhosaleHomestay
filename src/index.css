@@ -23,15 +23,17 @@
     font-family: var(--font-sans);
     color: #2A1C16;
     background-color: #FBF3E4;
-    overflow-x: clip;
+    max-width: 100%;
+    overflow-x: hidden;
   }
 
   *, *::before, *::after {
     box-sizing: border-box;
   }
 
-  img, video, svg {
+  img, video, svg, canvas {
     max-width: 100%;
+    height: auto;
   }
 
   html, body, a, button, input, select, textarea {
@@ -39,7 +41,9 @@
   }
 
   body {
-    overflow-x: clip;
+    max-width: 100%;
+    overflow-x: hidden;
+    min-height: 100%;
     min-height: 100dvh;
     font-size: 16px;
     line-height: 1.55;
@@ -86,29 +90,29 @@
   }
 }
 
-/* 2-column date pair grid: equal width with minmax(0, 1fr), collapses to 1-col below 340px */
+/* Date pair grid: 1 column below 480px (zero iPhone overlap), 2 equal columns from 480px upward */
 .date-pair-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
-@media (max-width: 339px) {
+@media (min-width: 480px) {
   .date-pair-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 /* Fluid Typography Helpers */
 .text-fluid-hero {
-  font-size: clamp(28px, 8vw, 40px);
+  font-size: clamp(28px, 8vw, 38px);
   line-height: 1.12;
   letter-spacing: -0.025em;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 1024px) {
   .text-fluid-hero {
-    font-size: clamp(2rem, 4.4vw, 3.65rem);
+    font-size: clamp(2.25rem, 4.4vw, 3.65rem);
     line-height: 1.08;
   }
 }
@@ -348,26 +352,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Home Hero Readability Scrim (desktop preserved; lighter bright-photo scrim on < 1024px) */
+/* Home Hero Readability Scrim (desktop >= 1024px overlay hero) */
 .hero-mist-scrim {
   background-image:
     linear-gradient(to right, rgba(42, 28, 22, 0.60), rgba(42, 28, 22, 0.10)),
     linear-gradient(to bottom, transparent, rgba(42, 28, 22, 0.45)),
     linear-gradient(rgba(74, 29, 46, 0.12), rgba(74, 29, 46, 0.12));
-}
-
-@media (max-width: 1023px) {
-  .home-hero-box {
-    min-height: 100%;
-    min-height: clamp(480px, 72svh, 700px);
-  }
-
-  .hero-mist-scrim {
-    background-image:
-      linear-gradient(to right, rgba(42, 28, 22, 0.55), rgba(42, 28, 22, 0.08)),
-      linear-gradient(to bottom, transparent, rgba(42, 28, 22, 0.40)),
-      linear-gradient(rgba(74, 29, 46, 0.10), rgba(74, 29, 46, 0.10));
-  }
 }
 
 /* Reduced Motion Support */

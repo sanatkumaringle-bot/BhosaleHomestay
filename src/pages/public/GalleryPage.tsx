@@ -139,7 +139,7 @@ export function GalleryPage() {
         </header>
 
         {/* Category Filters — single horizontal scroll row on mobile */}
-        <div className="mt-6 -mx-4 px-4 lg:mx-0 lg:px-0 overflow-x-auto no-scrollbar">
+        <div className="mt-6 w-full overflow-x-auto no-scrollbar">
           <div className="inline-flex flex-nowrap lg:flex-wrap gap-2">
             {(['All', 'Rooms', 'Property', 'Surroundings'] as Filter[]).map((cat) => (
               <button

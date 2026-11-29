@@ -151,89 +151,100 @@ export function HomePage() {
         includeLodgingSchema
       />
 
-      {/* HERO SECTION (72svh clamped 480–700px on mobile/tablet; desktop >= 1024px preserved) */}
+      {/* HERO SECTION: Stacked layout on < 1024px (bright whole photo + Kokum text below); overlay hero preserved on desktop >= 1024px */}
       <section
         ref={heroRef}
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={handleHeroMouseLeave}
-        className="mx-auto max-w-[1280px] px-3 lg:px-6 pt-3 pb-10"
+        className="mx-auto max-w-[1280px] px-4 lg:px-6 pt-0 lg:pt-3 pb-4 lg:pb-10"
       >
-        <div className="home-hero-box relative isolate rounded-[24px] overflow-hidden lg:h-auto lg:min-h-[min(80dvh,640px)] lg:max-h-none flex flex-col justify-between px-4 sm:px-8 lg:px-12 pt-[72px] lg:pt-12 pb-14 sm:pb-16 lg:pb-12 shadow-md lg:shadow-xl bg-gradient-to-br from-kokum to-laterite">
-          {/* Layer 1: Real <img> background photo — zero blur, no lazy load, no parallax on touch */}
-          {!heroImgFailed && (
-            <img
-              src={SITE_IMAGES.hero.src}
-              alt={SITE_IMAGES.hero.alt}
-              width={SITE_IMAGES.hero.width}
-              height={SITE_IMAGES.hero.height}
-              loading="eager"
-              decoding="sync"
-              fetchPriority="high"
-              onError={() => setHeroImgFailed(true)}
-              className="absolute inset-0 z-0 w-full h-full object-cover object-[82%_78%] md:object-[75%_100%]"
+        <div className="home-hero-box flex flex-col gap-5 lg:gap-0 lg:relative lg:isolate lg:rounded-[24px] lg:overflow-hidden lg:min-h-[min(80dvh,640px)] lg:flex lg:flex-col lg:justify-between lg:px-12 lg:py-12 lg:shadow-xl lg:bg-gradient-to-br lg:from-kokum lg:to-laterite">
+          {/* Photo Card: 4:3 on phones, 16:10 from 600px; full-bleed background inside desktop overlay hero */}
+          <div className="relative w-full aspect-[4/3] min-[600px]:aspect-[16/10] rounded-[24px] overflow-hidden shadow-md bg-gradient-to-br from-kokum to-laterite lg:static lg:aspect-auto lg:rounded-none lg:overflow-visible lg:shadow-none lg:bg-none lg:contents">
+            {/* Real <img> — zero blur, zero brightness filter, explicit width/height, no lazy load, no parallax on touch */}
+            {!heroImgFailed && (
+              <img
+                src={SITE_IMAGES.hero.src}
+                srcSet={SITE_IMAGES.hero.srcSet}
+                sizes={SITE_IMAGES.hero.sizes}
+                alt={SITE_IMAGES.hero.alt}
+                width={SITE_IMAGES.hero.width}
+                height={SITE_IMAGES.hero.height}
+                loading="eager"
+                decoding="sync"
+                fetchPriority="high"
+                onError={() => setHeroImgFailed(true)}
+                className="w-full h-full lg:absolute lg:inset-0 z-0 object-cover object-[70%_85%] lg:object-[75%_100%]"
+                style={{
+                  filter: 'none',
+                  transform: heroBgTransform,
+                  transition: isDesktopParallax ? 'transform 220ms ease-out' : undefined,
+                }}
+              />
+            )}
+
+            {/* Mobile/tablet (<1024px): very light top 25% gradient ONLY so photo stays bright & natural */}
+            <div
+              aria-hidden="true"
+              className="lg:hidden absolute top-0 inset-x-0 h-1/4 z-[1] pointer-events-none bg-gradient-to-b from-[#2A1C16]/[0.18] to-transparent"
+            />
+
+            {/* Desktop (>=1024px): existing readability scrim */}
+            <div
+              aria-hidden="true"
+              className="hidden lg:block absolute inset-0 z-[1] pointer-events-none hero-mist-scrim"
+            />
+
+            {/* Decorative Konkan palm-leaf SVG silhouette (desktop only) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 240 240"
+              fill="none"
+              className="pointer-events-none hidden lg:block absolute -top-6 -right-6 z-[2] w-56 h-56 text-cream/18"
               style={{
-                filter: 'none',
-                transform: heroBgTransform,
-                transition: isDesktopParallax ? 'transform 220ms ease-out' : undefined,
+                transform:
+                  reducedMotion || !isDesktopParallax
+                    ? undefined
+                    : `translate3d(${Math.max(-12, Math.min(12, parallax.mx * 12)).toFixed(1)}px, ${Math.max(
+                        -12,
+                        Math.min(12, parallax.my * 10 - Math.min(parallax.scrollY * 0.02, 8)),
+                      ).toFixed(1)}px, 0)`,
+                transition: 'transform 220ms ease-out',
               }}
-            />
-          )}
-
-          {/* Lighter contrast gradient + subtle warm Konkan tint so photo stays bright & text stays AA readable */}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 z-[1] pointer-events-none hero-mist-scrim"
-          />
-
-          {/* Layer 2: Decorative Konkan palm-leaf SVG silhouette (desktop only) */}
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 240 240"
-            fill="none"
-            className="pointer-events-none hidden lg:block absolute -top-6 -right-6 z-[2] w-56 h-56 text-cream/18"
-            style={{
-              transform:
-                reducedMotion || !isDesktopParallax
-                  ? undefined
-                  : `translate3d(${Math.max(-12, Math.min(12, parallax.mx * 12)).toFixed(1)}px, ${Math.max(
-                      -12,
-                      Math.min(12, parallax.my * 10 - Math.min(parallax.scrollY * 0.02, 8)),
-                    ).toFixed(1)}px, 0)`,
-              transition: 'transform 220ms ease-out',
-            }}
-          >
-            <path
-              d="M230 10C170 40 130 90 105 165M230 10C185 18 138 35 95 75M230 10C205 60 185 118 175 185M230 10C155 62 105 125 65 215"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-          </svg>
-
-          {/* Top row: Sticker + Rating pill (wraps below sticker on tight viewports, never overlaps) */}
-          <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-            <span className="inline-block font-hand text-lg sm:text-2xl text-mango bg-kokum/85 lg:backdrop-blur-md px-3 sm:px-3.5 py-0.5 sm:py-1 rounded-xl border border-white/20 -rotate-1 sm:-rotate-2 shadow-sm lg:shadow-md">
-              Konkan warmth since 2026
-            </span>
-
-            <Link
-              to="/reviews"
-              className="rounded-full px-2.5 lg:px-4 py-1 lg:py-2 inline-flex items-center gap-1.5 lg:gap-2 text-white text-[12px] lg:text-sm font-medium bg-[#2A1C16]/65 lg:bg-[#2A1C16]/55 lg:backdrop-blur-md border border-white/25 hover:bg-[#2A1C16]/80 transition-colors shadow-sm shrink-0"
             >
-              <Star className="w-3.5 h-3.5 lg:w-4 lg:h-4 fill-mango text-mango shrink-0" aria-hidden="true" />
-              <span className="tabular-nums font-semibold">Rated {ratingValue}</span>
-              <span aria-hidden="true">·</span>
-              <span>Very Good</span>
-            </Link>
+              <path
+                d="M230 10C170 40 130 90 105 165M230 10C185 18 138 35 95 75M230 10C205 60 185 118 175 185M230 10C155 62 105 125 65 215"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* Badges: top-left (12px sticker) & bottom-right (12px rating pill) on <1024px; top row on desktop */}
+            <div className="lg:relative lg:z-10 lg:flex lg:items-center lg:justify-between lg:gap-3">
+              <span className="absolute top-3 left-3 z-10 lg:static inline-block font-hand text-[12px] leading-tight lg:text-2xl text-mango bg-kokum/90 lg:bg-kokum/85 lg:backdrop-blur-md px-2.5 py-1 lg:px-3.5 lg:py-1 rounded-xl border border-white/20 -rotate-1 lg:-rotate-2 shadow-sm lg:shadow-md">
+                Konkan warmth since 2026
+              </span>
+
+              <Link
+                to="/reviews"
+                className="absolute bottom-3 right-3 z-10 lg:static rounded-full px-2.5 py-1 lg:px-4 lg:py-2 inline-flex items-center gap-1.5 lg:gap-2 text-white text-[12px] leading-tight lg:text-sm font-medium bg-[#2A1C16]/70 lg:bg-[#2A1C16]/55 lg:backdrop-blur-md border border-white/25 hover:bg-[#2A1C16]/80 transition-colors shadow-sm shrink-0"
+              >
+                <Star className="w-3.5 h-3.5 lg:w-4 lg:h-4 fill-mango text-mango shrink-0" aria-hidden="true" />
+                <span className="tabular-nums font-semibold">Rated {ratingValue}</span>
+                <span aria-hidden="true">·</span>
+                <span>Very Good</span>
+              </Link>
+            </div>
           </div>
 
-          {/* Center-left hero copy — guaranteed visible over photo, zero layout jump, max 3 lines */}
-          <div className="relative z-10 max-w-full md:max-w-[54%] lg:max-w-[520px] mt-4 mb-auto lg:my-auto pt-1 lg:pt-4 text-left">
-            <TypingHeadline className="text-fluid-hero font-display font-extrabold text-white text-left [text-shadow:0_2px_12px_rgba(42,28,22,0.60)]" />
-            <p className="mt-2.5 lg:mt-4 text-[14px] leading-relaxed lg:text-lg text-white font-medium max-w-md [text-shadow:0_1px_10px_rgba(42,28,22,0.55)]">
+          {/* Text block: directly under photo on cream background (<1024px); overlaid center-left on desktop (>=1024px) */}
+          <div className="relative z-10 min-w-0 max-w-full lg:max-w-[520px] lg:my-auto lg:pt-4 text-left">
+            <TypingHeadline className="text-fluid-hero font-display font-extrabold text-kokum lg:text-white text-left lg:[text-shadow:0_2px_12px_rgba(42,28,22,0.60)]" />
+            <p className="mt-2 lg:mt-4 text-[15px] leading-relaxed lg:text-lg text-ink lg:text-white font-medium max-w-md lg:[text-shadow:0_1px_10px_rgba(42,28,22,0.55)]">
               Welcome to Bhosale Holiday and Stay, Ratnagiri.
             </p>
-            <p className="mt-1 lg:mt-1.5 text-[13px] lg:text-sm text-cream font-medium [text-shadow:0_1px_8px_rgba(42,28,22,0.55)]">
+            <p className="mt-1 lg:mt-1.5 text-[13px] lg:text-sm text-ink/75 lg:text-cream font-medium lg:[text-shadow:0_1px_8px_rgba(42,28,22,0.55)]">
               Check-in {settings.checkin_time || '12:00 PM'} · Check-out{' '}
               {settings.checkout_time || '10:00 AM'}
             </p>
@@ -243,11 +254,11 @@ export function HomePage() {
           <div className="hidden lg:block h-6" aria-hidden="true" />
         </div>
 
-        {/* Layer 3: Search Card (slight -28px overlap on mobile/tablet; desktop layout unchanged) */}
+        {/* Search Card: 20px below text block on mobile/tablet & desktop; 1-col below 480px, 2-col 480–1023px, 4-col on desktop */}
         <form
           onSubmit={handleSearchSubmit}
           aria-label="Check stay availability"
-          className="relative z-20 -mt-7 lg:mt-5 mx-auto w-full max-w-full lg:max-w-[1040px] box-border overflow-hidden rounded-[24px] glass-cream-strong p-4 lg:p-5"
+          className="relative z-20 mt-5 mx-auto w-full max-w-full lg:max-w-[1040px] box-border overflow-hidden rounded-[24px] glass-cream-strong p-4 lg:p-5"
           style={{
             transform:
               reducedMotion || !isDesktopParallax
@@ -327,9 +338,9 @@ export function HomePage() {
         </form>
       </section>
 
-      {/* TRUST STRIP (2x2 clean grid on mobile with no clipped text; 4-col on desktop) */}
-      <section className="mx-auto max-w-[1200px] px-4 sm:px-6 py-10 lg:py-8 cv-auto">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* TRUST STRIP (2x2 clean grid on mobile with tight spacing below search card; 4-col on desktop) */}
+      <section className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-2 pb-8 lg:py-8 cv-auto">
+        <div className="grid grid-cols-[repeat(2,minmax(0,1fr))] lg:grid-cols-[repeat(4,minmax(0,1fr))] gap-3 sm:gap-4">
           {[
             {
               icon: Waves,
@@ -483,7 +494,7 @@ export function HomePage() {
             <div
               ref={roomsTrackRef}
               onScroll={handleRoomsTrackScroll}
-              className="flex md:grid md:grid-cols-3 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar -mx-4 px-4 md:mx-0 md:px-0 pb-2 md:pb-0"
+              className="flex md:grid md:grid-cols-3 gap-4 md:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar pb-2 md:pb-0"
             >
               {featuredRooms.map((room, idx) => {
                 const cover = room.ImageURLs[0] || SITE_IMAGES.roomFallback.src;

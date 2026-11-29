@@ -1,13 +1,12 @@
 import 'dotenv/config';
-import cookieParser from 'cookie-parser';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import { startPublicCacheWarmer } from './server/appsScript';
-import { adminRouter } from './server/routes/admin';
-import { publicRouter } from './server/routes/public';
+import adminHandler from './api/admin.js';
+import notFoundHandler from './api/not-found.js';
+import publicHandler from './api/public.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -20,55 +19,22 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  app.use(cookieParser());
-  app.use(express.json({ limit: '512kb' }));
-
-  // Same-origin CORS allow-list (never wildcard '*' on authenticated endpoints)
-  const extraOrigins = (process.env.ALLOWED_ORIGIN || '')
-    .split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
-
-  app.use('/api', (req, res, next) => {
-    const origin = req.headers.origin;
-    if (origin) {
-      const host = String(req.headers['x-forwarded-host'] || req.headers.host || '');
-      const allowedHosts = new Set([`http://${host}`, `https://${host}`, ...extraOrigins]);
-      if (allowedHosts.has(origin)) {
-        res.setHeader('Access-Control-Allow-Origin', origin);
-        res.setHeader('Access-Control-Allow-Credentials', 'true');
-        res.setHeader(
-          'Access-Control-Allow-Headers',
-          'Content-Type, X-Requested-With, X-Embedded-Context',
-        );
-        res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-        res.setHeader('Vary', 'Origin');
-      } else {
-        res.status(403).json({ ok: false, error: 'Cross-origin request blocked.' });
-        return;
-      }
-    }
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
-  });
-
-  // Strict noindex & no-store headers on /admin and /api/admin
-  app.use(['/admin', '/api/admin'], (_req, res, next) => {
+  // Strict noindex header on /admin page routes (API routes set their own headers)
+  app.use('/admin', (_req, res, next) => {
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Cache-Control', 'no-store');
     next();
   });
 
-  // API Routes
-  app.use('/api/public', publicRouter);
-  app.use('/api/admin', adminRouter);
-
-  // Unknown API routes return clean JSON 404
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ ok: false, error: 'API route not found.' });
+  // Delegate /api/* directly to the exact same Vercel serverless function handlers
+  app.use('/api/public', (req, res) => {
+    void publicHandler(req, res);
+  });
+  app.use('/api/admin', (req, res) => {
+    void adminHandler(req, res);
+  });
+  app.use('/api', (req, res) => {
+    void notFoundHandler(req, res);
   });
 
   if (!isProduction) {
@@ -98,7 +64,6 @@ async function startServer() {
         isProduction ? 'production' : 'development'
       }${process.env.DEMO_MODE === 'true' ? ' · DEMO_MODE' : ''})`,
     );
-    startPublicCacheWarmer();
   });
 }
 

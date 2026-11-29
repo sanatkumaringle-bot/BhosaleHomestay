@@ -205,7 +205,7 @@ export function BookPage() {
         path="/book"
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-6 sm:pt-8 pb-24 lg:pb-12">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-5 lg:pt-8 pb-28 lg:pb-12">
         <header className="max-w-2xl">
           <p className="text-xs font-bold tracking-[0.14em] text-laterite uppercase">
             Direct Host Request
@@ -864,7 +864,7 @@ export function BookPage() {
             {!keyboardOpen && (
               <div
                 data-mobile-estimate-sheet="true"
-                className="lg:hidden fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 px-3 pointer-events-none"
+                className="lg:hidden fixed inset-x-0 bottom-[calc(5.65rem+env(safe-area-inset-bottom))] z-30 px-3 pointer-events-none"
               >
                 <div className="pointer-events-auto mx-auto max-w-md rounded-2xl bg-white/95 border border-kokum/15 shadow-lg overflow-hidden">
                   <button

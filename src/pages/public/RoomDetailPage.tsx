@@ -56,7 +56,7 @@ export function RoomDetailPage() {
         path={`/rooms/${room.RoomID}`}
       />
 
-      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-6 pb-24 lg:pb-10">
+      <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-4 lg:pt-6 pb-28 lg:pb-10">
         <Link
           to="/rooms"
           className="min-h-[44px] inline-flex items-center gap-1.5 text-sm font-semibold text-sea hover:text-kokum mb-3"
@@ -213,7 +213,7 @@ export function RoomDetailPage() {
       {!keyboardOpen && (
         <div
           aria-label="Quick room booking bar"
-          className="lg:hidden fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-30 px-3 pointer-events-none"
+          className="lg:hidden fixed inset-x-0 bottom-[calc(5.65rem+env(safe-area-inset-bottom))] z-30 px-3 pointer-events-none"
         >
           <div className="pointer-events-auto mx-auto max-w-md rounded-2xl bg-white/95 border border-kokum/15 shadow-lg px-4 py-2.5 flex items-center justify-between gap-3">
             <div className="min-w-0">

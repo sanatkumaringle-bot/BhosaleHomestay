@@ -70,7 +70,7 @@ export function RoomsPage() {
 
         {/* Filter Chips — single horizontal scroll row on mobile */}
         <div className="mt-7 flex flex-col lg:flex-row lg:items-center justify-between gap-3 lg:gap-4">
-          <div className="-mx-4 px-4 lg:mx-0 lg:px-0 overflow-x-auto no-scrollbar">
+          <div className="w-full lg:w-auto overflow-x-auto no-scrollbar">
             <div className="inline-flex flex-nowrap items-center gap-2 p-1.5 rounded-full glass-cream">
               {(['All', 'AC', 'Non-AC'] as RoomFilter[]).map((tab) => (
                 <button

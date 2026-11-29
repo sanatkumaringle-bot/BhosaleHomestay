@@ -17,17 +17,26 @@ import type {
 
 export class ApiClientError extends Error {
   status: number;
+  code?: string;
+  missing?: string[];
   conflict?: boolean;
   fieldErrors?: Record<string, string>;
 
   constructor(
     message: string,
     status: number,
-    options?: { conflict?: boolean; fieldErrors?: Record<string, string> },
+    options?: {
+      code?: string;
+      missing?: string[];
+      conflict?: boolean;
+      fieldErrors?: Record<string, string>;
+    },
   ) {
     super(message);
     this.name = 'ApiClientError';
     this.status = status;
+    this.code = options?.code;
+    this.missing = options?.missing;
     this.conflict = options?.conflict;
     this.fieldErrors = options?.fieldErrors;
   }
@@ -75,15 +84,23 @@ async function requestJson<T>(
     throw new ApiClientError('Network connection error. Please check your internet and try again.', 0);
   }
 
-  let json: PublicApiEnvelope<T> & { conflict?: boolean; fieldErrors?: Record<string, string> };
+  let json: PublicApiEnvelope<T> & {
+    code?: string;
+    missing?: string[];
+    conflict?: boolean;
+    fieldErrors?: Record<string, string>;
+  };
   try {
     json = await res.json();
   } catch {
-    throw new ApiClientError('Unexpected server response. Please try again.', res.status);
+    console.error('[API] Non-JSON response:', res.status, url);
+    throw new ApiClientError(`Server not reachable (code ${res.status})`, res.status);
   }
 
   if (!res.ok || !json.ok) {
     throw new ApiClientError(json.error || 'Request failed.', res.status, {
+      code: json.code,
+      missing: Array.isArray(json.missing) ? json.missing : undefined,
       conflict: json.conflict,
       fieldErrors: json.fieldErrors,
     });

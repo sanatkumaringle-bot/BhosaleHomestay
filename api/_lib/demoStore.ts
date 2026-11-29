@@ -8,7 +8,7 @@ import type {
   Room,
   SettingsRow,
   UnavailableSlot,
-} from '../src/shared/types';
+} from '../../src/shared/types.js';
 import {
   expandStayDates,
   formatISTTimestamp,
@@ -17,9 +17,8 @@ import {
   normalizeRoomRow,
   parseBoolean,
   parseNumber,
-} from '../src/shared/validation';
-
-import { FALLBACK_ROOMS } from '../src/shared/fallbackRooms';
+} from '../../src/shared/validation.js';
+import { FALLBACK_ROOMS } from '../../src/shared/fallbackRooms.js';
 
 export { FALLBACK_ROOMS };
 

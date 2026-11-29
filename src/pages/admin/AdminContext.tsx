@@ -110,8 +110,17 @@ export function AdminProvider({ children }: { children: React.ReactNode }) {
     try {
       const cfg = await adminApi.getConfig();
       if (cfg.data) setConfig(cfg.data);
-    } catch {
-      // ignore
+    } catch (err) {
+      if (err instanceof ApiClientError && err.code === 'NOT_CONFIGURED' && err.missing) {
+        setConfig({
+          configured: false,
+          missingEnvVars: err.missing,
+          demoMode: false,
+        });
+        setUser(null);
+        setLoadingAuth(false);
+        return;
+      }
     }
     try {
       const sess = await adminApi.getSession();
