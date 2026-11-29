@@ -1,0 +1,6 @@
+{
+  "name": "Bhosale Holiday and Stay",
+  "description": "Official website and host admin panel for Bhosale Holiday and Stay, a coastal Konkan homestay in Ratnagiri, 2.7 km from Mandavi Beach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

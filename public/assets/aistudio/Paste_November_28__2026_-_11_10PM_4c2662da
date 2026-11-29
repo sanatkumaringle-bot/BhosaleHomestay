@@ -1,0 +1,281 @@
+You are building a complete, production-ready, multi-page web app for "Bhosale Holiday and Stay", a single homestay in Ratnagiri, Konkan, Maharashtra, India, hosted by Susmej. It is ONE property with three room types, NOT a hotel chain or multi-property site. Deliver a working full-stack app, not a mockup. Do not add any Gemini or AI features, and do not ask visitors for any API key. Use the exact name "Bhosale Holiday and Stay" in the logo, page titles, footer and emails.
+
+The app has two areas on one domain:
+- the PUBLIC official website at "/" and its pages;
+- the PRIVATE admin panel at "/admin".
+Both use one Google Sheet as the database, reached through an existing Google Apps Script web app (section 2).
+
+# 0. STACK
+- Frontend: React + TypeScript + Vite + Tailwind CSS + React Router. Use motion/framer-motion only where it keeps animation light.
+- Backend: a small Node.js + Express server in the same project (a full-stack app). The server serves the built frontend, exposes /api/public/* and /api/admin/*, and is the ONLY place that talks to Google Apps Script.
+- CRITICAL SECURITY RULE: API_SECRET, ADMIN_SECRET, SESSION_SECRET and GOOGLE_CLIENT_ID verification must live only on the server, read from environment variables. Never put a secret in frontend code, in the repo, in a "VITE_" variable, or in any browser-visible response. If the platform cannot run a server, STOP and tell me instead of putting secrets in the browser.
+- Environment variables (list them in .env.example):
+  - APPS_SCRIPT_URL (default: https://script.google.com/macros/s/AKfycbzQn5Gl15HoHdeGyRWcw0zNlVUqboeoYd3iQnlhkWlSd0C3YHkaJrruaK4Gkwv2ZrfiQg/exec)
+  - API_SECRET, ADMIN_SECRET, SESSION_SECRET, GOOGLE_CLIENT_ID
+  - TURNSTILE_SECRET and TURNSTILE_SITE_KEY (optional; skip the captcha if not set)
+  - ALLOWED_ORIGIN (optional)
+
+# 1. RULES
+- English ONLY. No other language, no language toggle.
+- Keep text SHORT. Headings 2-6 words. Intro lines 1 sentence (max 20 words). Descriptions max 25 words. No paragraph longer than 3 lines. Prefer icons, photos, labels and short lists.
+- Use ONLY the facts in section 4. Do not invent amenities, awards, distances or reviews. Anything marked [CONFIRM] is a placeholder I will check.
+- Each piece of information lives on ONE page only. Other pages show a one-line teaser with a link. Never duplicate text, prices, rules or FAQs.
+- All room, price, contact and policy data comes from the Google Sheet at runtime. Nothing about rooms, prices, phone, WhatsApp, email, address or policies is hard-coded except as a loading fallback.
+
+# 2. GOOGLE SHEETS BACKEND (Apps Script contract)
+
+The Sheet "Bhosale Holiday and Stay DB" already exists with these tabs and headers (use exactly these names):
+Inquiries: InquiryID | CreatedAt | Type | Name | Phone | Email | Message | CheckIn | CheckOut | Guests | RoomInterest | Source | Status | Notes | LastUpdated
+Bookings: BookingID | InquiryID | CreatedAt | Name | Phone | Email | RoomID | CheckIn | CheckOut | Nights | Guests | RoomTotal | Taxes | Total | PaymentStatus | Status | Notes
+Rooms: RoomID | RoomNumber | Name | Type | Beds | MaxGuests | ListedPrice | OfferPrice | Taxes | Amenities | Description | ImageURLs | Active | SortOrder
+BlockedDates: Date | RoomID | Reason (RoomID can be ALL)
+Reviews: ReviewID | CreatedAt | Name | City | StayMonth | Rating | Text | Status
+Settings: Key | Value
+AdminUsers: Email | Role (Owner or Staff)
+AuditLog: Time | User | Action | RecordID | Details
+
+Allowed values: Inquiries.Type = Enquiry or Booking Request. Inquiries.Source = Home search bar, Book page, Contact page, Room page. Inquiries.Status = New, Contacted, Confirmed, Cancelled, Spam. Bookings.Status = Pending, Confirmed, Cancelled, Completed. PaymentStatus = Unpaid, Advance Paid, Paid. Reviews.Status = Pending, Approved, Rejected. Dates are stored as text yyyy-MM-dd. Timestamps are yyyy-MM-ddTHH:mm:ss in Asia/Kolkata. Phone numbers are stored as 10 digits. Numbers may come back as text, so parse them. Active may be true, "TRUE" or "FALSE".
+Settings keys: phone, whatsapp, email, address, checkin_time, checkout_time, about, cancellation_policy, rating, rating_count, show_menu, reply_available, reply_full, reply_id.
+
+## How the server calls Apps Script
+- Every response is JSON: { ok: true, data } or { ok: false, error }. Treat ok:false as an error and show a friendly message (never raw text). An error starting with "CONFLICT" means "someone else changed this, reload and retry".
+- Use fetch with redirect: "follow" (Apps Script answers with a 302). Send POST bodies as a JSON string with Content-Type text/plain;charset=utf-8. Timeout 15 seconds, retry once on network failure.
+- Public reads (GET, with API_SECRET): APPS_SCRIPT_URL?action=rooms|settings|reviews|unavailable&secret=API_SECRET
+  - rooms: active rooms sorted by SortOrder
+  - settings: public keys only
+  - reviews: approved only
+  - unavailable: [{ date: "yyyy-MM-dd", roomId: "R105" | "ALL" }] for today onwards
+- Public writes (POST, API_SECRET):
+  - { action: "addInquiry", secret, name, phone, email, message, type, source, room, checkIn, checkOut, guests } returns { inquiryId } (the script validates, checks availability, blocks duplicates, saves, and emails the owner)
+  - { action: "addReview", secret, name, city, stayMonth, rating, text } returns { reviewId } (saved as Pending)
+- Admin actions (POST, ADMIN_SECRET, and always send user = the signed-in admin's email):
+  - { action: "adminList", sheet } returns all rows of that tab
+  - { action: "adminAppend", sheet, row } for Bookings, BlockedDates, Rooms, Settings, AdminUsers (the script creates IDs, checks Confirmed bookings for date conflicts, and writes the AuditLog)
+  - { action: "adminUpdate", sheet, id, fields, expectedLastUpdated } updates only the given fields (id column: InquiryID, BookingID, RoomID, ReviewID, Key for Settings, Email for AdminUsers). For Inquiries always send expectedLastUpdated to prevent overwrites.
+  - { action: "adminDelete", sheet, match } only for BlockedDates (match: { Date, RoomID }) and AdminUsers (match: { Email })
+- Server-side cache: cache the 4 public GET results in memory for 60 seconds with stale-while-revalidate, and CLEAR the cache immediately after any admin write. If Apps Script is unreachable, serve the last cached data with a friendly note. Never cache admin responses.
+
+## Public API (server routes the frontend calls)
+- GET /api/public/rooms, /settings, /reviews, /unavailable
+- POST /api/public/inquiry, POST /api/public/review
+These routes never return guest personal data and never expose the secrets or the Apps Script URL.
+
+## Public form protections (server side)
+- Same-origin only (CORS allow-list), a honeypot field, a minimum time-to-submit check (3 seconds), a rate limit of 5 submissions per IP per hour (express-rate-limit), and optional Cloudflare Turnstile verification when TURNSTILE_SECRET is set.
+- Validate on the client AND the server: name and phone required, phone = Indian mobile (10 digits, optional +91, must start with 6-9), message max 500 chars, check-out after check-in, no past dates, guests 1 to 20.
+- Under each form: "We use your details only to reply to your enquiry."
+
+# 3. ROUTING AND ADMIN HIDING (important)
+Routes: / , /rooms , /rooms/:roomId , /food , /explore , /gallery , /reviews , /about , /plan , /book , /contact , and the admin routes /admin (login), /admin/overview, /admin/inquiries, /admin/bookings, /admin/calendar, /admin/rooms, /admin/reviews, /admin/settings. Unknown URLs show a friendly 404 page. The server must return index.html for all non-API routes (SPA fallback).
+- Public and admin each have their OWN layout. The admin layout must NOT include the public navbar, footer, bottom dock, typing title, parallax or 3D effects. Lazy-load (code-split) the admin so it adds nothing to the public site's load.
+- Visiting yourdomain.com/admin opens the admin login screen. When signed in, it shows the dashboard.
+- Admin must be invisible to visitors:
+  - NO admin link in the navbar, mobile menu, bottom dock, "More" dropdown, sitemap, search results or structured data.
+  - FOOTER LINK: the ONLY visible link is a very small, low-contrast "Admin" text link at the far right of the footer's bottom copyright row. It has aria-label "Admin sign in", opens /admin, and is not styled like a button.
+  - robots.txt: Disallow /admin and /api/admin. The server sends X-Robots-Tag "noindex, nofollow" for /admin and /api/admin, and admin pages also include a meta noindex. Exclude /admin from sitemap.xml.
+- A hidden URL is not security. Authentication is: every /api/admin/* request needs a valid session, otherwise return 401, and the UI redirects to /admin login.
+
+# 4. FACTS (single source of truth; the Sheet already holds the room and settings data)
+
+## Property
+- Name: Bhosale Holiday and Stay. Private rooms in a homestay. 63 property photos.
+- Tagline: "Relax and positive-feeling stay for every kind of guest."
+- About: from Settings key "about" (if empty, show a short placeholder marked [CONFIRM]).
+- Location: Ratnagiri. 2.7 km drive to Mandavi Beach. 8.4 km from Ratnagiri Railway Station. Address and map link: from Settings "address" [CONFIRM Google Maps link].
+- Host: Susmej. Hosting since 2026. Speaks English, Hindi, Marathi. Replies within 6 hours. Identity verified.
+- Check-in 12 PM. Check-out 10 AM (from Settings). The host greets guests and helps with check-in (no self check-in).
+- Guest rating: 4.2, "Very Good", from 23 ratings (Settings rating and rating_count). Food rated 4.5 by guests. [CONFIRM and label the source of these ratings.]
+
+## Rooms (room-wise booking; price per night for 2 adults, room only, non-refundable)
+1. Economic Non-AC Room (105): 1 queen bed, up to 2 adults. Safe, balcony, power backup, hot and cold water. Listed ₹1,250, offer ₹1,038, plus ₹119 taxes and fees per night.
+2. Deluxe AC Room (103): 6 single beds [CONFIRM guest capacity]. Safe, balcony, hot and cold water, air conditioning. Listed ₹3,350, offer ₹2,781, plus ₹319 taxes and fees per night.
+3. Deluxe AC Room (101): mountain view, 6 single beds [CONFIRM guest capacity], 2 attached bathrooms plus free attached space for bags and changing. Same price as 103.
+Price estimate = nights x (OfferPrice + Taxes). Label it "Estimate for 2 adults. Final confirmation by host." [CONFIRM extra-guest charges.] If MaxGuests is empty, do not show a guest limit.
+
+## Amenities (show ONLY these)
+Parking, air conditioning (room controlled), CCTV, safe, balcony, hot and cold water, power backup, towels. Do NOT show Wi-Fi, housekeeping or fire extinguishers.
+
+## Food and dining
+Outside food is allowed. Food delivery is available. Guests rate food 4.5. [CONFIRM whether you serve meals.]
+
+## Rules
+- Primary guest must be 18 or older.
+- ID accepted: Aadhaar or driving licence. Local IDs not accepted.
+- Unmarried couples allowed. Male-only groups allowed.
+- Pets not allowed.
+- Alcohol: no restrictions. Smoking allowed within the premises.
+- No private parties or events. No outside visitors in rooms.
+- Not wheelchair accessible.
+
+## Cancellation
+From Settings "cancellation_policy" (default: bookings are non-refundable and cannot be cancelled free of charge).
+
+# 5. DESIGN
+
+## Konkan palette (use exactly, in both areas; define as Tailwind theme colours)
+- Laterite Red (primary buttons, active states, logo): #A8432A
+- Kokum Maroon (headings, footer, dark bands, admin sidebar): #4A1D2E
+- Coconut Palm Green (icons, success): #2F6B3F
+- Arabian Sea Blue (links, glass tints, info): #1E7F9C
+- Alphonso Mango (highlights, stars, CTA on dark, "New" highlights): #F4A300
+- Lime-wash Cream (page background): #FBF3E4
+- Sand (soft sections): #F1E0C5
+- White: #FFFFFF
+- Hibiscus Pink (funky 10% on the public site; alerts in admin): #E23D75
+- Ink (text): #2A1C16
+White text on Laterite Red and Kokum Maroon. Ink text on Mango, Sand and light glass.
+
+## Typography
+Headings: "Plus Jakarta Sans". Body: "DM Sans". Handwritten stickers (public site, sparingly): "Caveat". Load from Google Fonts with display=swap. Fluid sizes with clamp().
+
+## Public site look: modern, glassy, subtle 3D
+- Layout language: rounded pill navbar, large rounded hero, floating glass search bar overlapping the hero, 4 glass icon tiles, split image-and-text section, rounded cards with badges and heart icons. Generous whitespace, 24px radius, warm soft shadows, pill buttons. Small Konkan touches only (tile-roof logo mark, palm line drawings in section corners, arched image masks on a few photos).
+- Glass: used on navbar, search bar, price badges, trust tiles, room-card panels, filters, mobile menu and bottom dock. Recipe: background rgba(255,255,255,0.16) over photos or rgba(251,243,228,0.72) over cream; backdrop-filter blur(18px) saturate(140%); 1px border rgba(255,255,255,0.45); radius 24px; shadow 0 12px 40px rgba(74,29,46,0.18); thin inner top highlight. Keep 4.5:1 text contrast with a subtle dark scrim behind glass over photos. Fall back to a 90% opaque tint if backdrop-filter is unsupported. No more than 6 blurred layers visible at once.
+- 3D (CSS transforms only, no heavy 3D libraries):
+  - Hero parallax with 3 layers (background photo, palm-leaf SVGs, foreground glass search bar), moving with the mouse on desktop and with scroll everywhere.
+  - Room and place cards tilt up to 6 degrees with a moving light glare (perspective 1000px). Desktop hover only; disabled on touch and for prefers-reduced-motion.
+  - Layered glass panels at different depths, floating icon tiles, 3D extruded pill buttons that press down on click, scroll reveal with a small rotateX and fade.
+  - A 3D coverflow carousel on room detail pages, swipeable on touch.
+  - Pause animations off-screen and honour prefers-reduced-motion.
+- Funky 10% (ONLY here): Hibiscus Pink badges ("Popular", "Best value"), one slightly rotated sticker near the hero, a short scrolling ribbon ("Welcome · Relax · Sunset · Beach days"), and a few tilted polaroids on the Gallery page. Everything else stays calm and clean.
+
+## Admin look: calm, clear, fast
+- Modern dashboard. Kokum Maroon sidebar, Cream background, solid white tables for readability. Light glass only on the top bar, stat cards and modals. Subtle hover lift only; no heavy 3D.
+- Colour-coded status badges: New (Mango), Contacted (Sea Blue), Confirmed (Green), Cancelled (grey), Spam (Pink).
+- Desktop: left sidebar plus top bar. Phone: a bottom tab bar (Overview, Inquiries, Bookings, Calendar, More), with tables turning into stacked cards. Touch targets at least 44px. No horizontal scrolling. Use 100dvh. English only, short labels.
+
+# 6. PUBLIC NAVIGATION (perfectly aligned)
+- Desktop (1024px and up): a sticky glass pill navbar, max width 1200px, height 64px, centred, 16px from the top, built on a 3-column CSS grid: logo and name on the left | links truly centred | "Book Now" button on the right. Links: Home, Rooms, Food, Explore, Gallery, Reviews, About, More (dropdown with Plan Your Stay and Contact). Equal 8px-grid spacing, same baseline, 15px medium weight, no wrapping. Active link: a glass pill highlight that slides between links. Visible keyboard focus ring. The bar shrinks to 56px with stronger blur on scroll.
+- Below 1024px: logo left and a round glass menu button right opening a full-screen glass menu with one column of evenly spaced links that animate in with a stagger. A bottom glass dock with 4 equal items: Home, Rooms, Book (a raised, 3D centre button), WhatsApp. Add bottom padding so content is never hidden behind it and respect safe-area insets.
+- No admin link anywhere in this navigation.
+
+# 7. DEVICE-FRIENDLY REQUIREMENTS
+- Mobile-first. Fully responsive at 360, 390, 768, 1024, 1280 and 1536px, plus landscape phones, foldables and 4K. No horizontal scrolling anywhere (public or admin).
+- Use 100dvh for the hero, fluid type and spacing with clamp(), and a 12-column desktop grid that collapses to one column on phones.
+- Touch targets at least 44x44px. Nothing depends on hover alone. Proper input types (tel, email, date) and mobile keyboards.
+- Fast: lazy-loaded images with width and height set, srcset where possible, preloaded hero image, route-level code splitting, skeleton loaders while Sheet data loads. Target mobile Lighthouse performance above 85 on the public site.
+
+# 8. PUBLIC PAGES
+
+## Home (/)
+- Hero: full-width rounded hero with a background image, a soft dark gradient, parallax layers and a glass top-right pill "Rated 4.2 · Very Good" (values from Settings). Left-aligned big title with a TYPING EFFECT (type, pause, delete, next, loop, blinking cursor) cycling through:
+  - "Relax at your Ratnagiri home stay"
+  - "Positive vibes, peaceful nights"
+  - "2.7 km from Mandavi Beach"
+  - "Comfort for every guest"
+  - "Welcome. Stay like family."
+  Under it: "Welcome to Bhosale Holiday and Stay, Ratnagiri." A floating glass search bar overlapping the hero bottom: Check-in, Check-out, Guests, and a "Check Availability" button that opens /book with the dates pre-filled. Hint: "Check-in 12 PM · Check-out 10 AM". Accessibility: the first phrase is static text for screen readers and typing pauses for reduced motion.
+- Trust strip (4 glass tiles with floating icons): "Near the beach: Mandavi Beach, 2.7 km." / "Parking on site: Easy for cars and bikes." / "Verified host: Hosted by Susmej." / "Rated 4.2: Very Good, 23 ratings."
+- Split section "More Than a Stay": label "WHY CHOOSE US", heading, one short sentence, 4 checklist items (Parking available / Balcony rooms / Hot and cold water / Power backup), a "Learn More" button to /about, and a large rounded photo with a tilt effect.
+- Our Rooms teaser: 3 tilt cards from the Rooms data linking to /rooms.
+- Ending: one short guest quote (an approved review, if any) with "Read more stories", then a Kokum Maroon band with a Mango "Book Your Stay" button.
+
+## Rooms (/rooms and /rooms/:roomId) (only place for full room details)
+Filter chips (All, AC, Non-AC) and room cards: number badge, photo, name, beds, amenity icons, price per night, "Book this room". Room detail page: 3D coverflow gallery (from ImageURLs), amenity icons, bed and bathroom info, a price block (listed price struck through, offer price, taxes and fees), a "Non-refundable" label, "Check Dates", and an "Other rooms" row. A glass property-facts strip (parking, CCTV, check-in/out times, distance to Mandavi Beach).
+
+## Food (/food)
+Two glass cards ("Outside food welcome", "Food delivery available"), a "Rated 4.5 by guests" badge, a nearby-eateries list [CONFIRM], and a menu section shown only when Settings show_menu is TRUE.
+
+## Explore (/explore)
+Filter chips (Beaches, Forts, Temples, Orchards) and tilt cards with photo, name, distance, travel time and a host tip. Start with Mandavi Beach (2.7 km drive); add others from [CONFIRM list: Bhatye Beach, Ratnagiri Fort, Thibaw Palace, Ganpatipule, Jaigad, Guhagar]. A simple map with pins (an embedded Google Map or an OpenStreetMap-based map, no paid API key).
+
+## Gallery (/gallery)
+Masonry grid with a lightbox and filters (Rooms, Property, Surroundings). A few photos tilted as polaroids with handwritten captions. Photos come from a single editable file src/data/gallery.ts (an array of { src, alt, category, caption }).
+
+## Reviews (/reviews)
+Rating summary, approved review cards from the Sheet, and a "Share your stay" form (name, city, stay month, rating, text) that posts a review which appears only after approval.
+
+## About (/about)
+Host card: "Hosted by Susmej", identity verified, hosting since 2026, speaks English, Hindi, Marathi, replies within 6 hours. The About text from Settings and three value icons (Warm welcome, Peaceful stay, Local help). Maximum 120 words.
+
+## Plan Your Stay (/plan) (only place for rules)
+Check-in and check-out, host greeting, directions (8.4 km from Ratnagiri Railway Station, map link, note from Mumbai, Pune and Goa [CONFIRM]), house rules as short icon bullets, ID rules, the cancellation policy from Settings, the accessibility note, and a FAQ accordion (max 8) that repeats nothing above.
+
+## Book (/book) (only booking flow)
+- A stepper: Dates and Guests, Choose Room, Your Details, Review.
+- An availability calendar that greys out unavailable dates for the selected room using /api/public/unavailable (a date is unavailable if its roomId matches or is ALL). Past dates are disabled.
+- A sticky glass price summary in INR with Indian number formatting (nights x (OfferPrice + Taxes)).
+- Details form: name, phone, email (optional), guests, arrival time, message, an ID reminder (Aadhaar or driving licence; local IDs not accepted), and a required checkbox: "I understand this booking is non-refundable."
+- Submitting sends a booking REQUEST (type "Booking Request", source "Book page") only. The host confirms it later in the admin panel. After success: a thank-you screen with the Inquiry ID, "The host usually replies within 6 hours", and a "Confirm on WhatsApp" button opening wa.me/<whatsapp from Settings> with a pre-filled message (name, room, dates, guests, Inquiry ID). On failure: a friendly error with "Try again or WhatsApp us".
+
+## Contact (/contact)
+Address and embedded Google Map, phone, WhatsApp, email (all from Settings), a short enquiry form (type "Enquiry", source "Contact page"), and social links. "Host replies within 6 hours."
+
+## Footer (all public pages)
+Logo and name, a one-line tagline, quick links, social icons, and a bottom row with the copyright on the left and the tiny "Admin" link on the right (section 3). Do not repeat the address, rules, prices or FAQs here. If a Sheet value is empty, hide that element instead of showing a blank or "undefined".
+
+# 9. ADMIN PANEL (/admin)
+
+## Authentication
+- "Sign in with Google" using Google Identity Services (the Google button in the browser). The browser sends the Google ID token to POST /api/admin/login. The server verifies it with google-auth-library against GOOGLE_CLIENT_ID (check email_verified), loads AdminUsers through adminList (ADMIN_SECRET), and allows only listed emails. Unlisted emails see "Access not allowed".
+- On success, set a signed, HTTP-only, Secure, SameSite=Strict session cookie (SESSION_SECRET) holding only the email and role. 7-day maximum with a 30-minute sliding idle timeout, and a "Log out" button. Require a custom header (X-Requested-With) on admin POSTs as CSRF protection. Send Cache-Control: no-store on admin responses.
+- Roles, enforced on the SERVER for every /api/admin route (hiding buttons is not enough):
+  - Owner: full access.
+  - Staff: can view and update Inquiries, Bookings, Calendar and Reviews, and can read Rooms and Settings; cannot edit Rooms, Settings, AdminUsers or view the AuditLog.
+- For every admin write, pass the signed-in email as "user" to Apps Script (it writes the AuditLog).
+- If GOOGLE_CLIENT_ID is not set, the login page shows a clear setup message instead of a broken button.
+
+## Overview
+Stat cards: New inquiries (pulsing badge), Today's check-ins, Today's check-outs, Pending bookings, This month's revenue (sum of Total for Confirmed and Completed bookings with check-in this month). A "Needs attention" list of inquiries still New for more than 2 hours (oldest first) with Call and WhatsApp buttons. A 30-day inquiries chart and a simple room occupancy bar. Auto-refresh every 60 seconds, a "Last updated" time and a manual refresh button.
+
+## Inquiries (main page)
+- A table: ID, Received, Name, Phone, Dates, Guests, Room, Type, Status. Newest first, New rows highlighted. Search by name, phone or ID. Filters: Status, Type, Source, Date range, Room. Paginate 25 per page.
+- A row opens a side panel with full details and a timeline. Actions:
+  - Call (tel:) and WhatsApp (wa.me with a reply template from Settings reply_available, reply_full or reply_id, editable).
+  - Change status in one click (adminUpdate with expectedLastUpdated; on a CONFLICT error show "Someone updated this, reloading" and reload the row).
+  - Add and edit Notes (prefix each note with timestamp and username).
+  - Mark as Spam.
+  - "Convert to Booking": a form pre-filled from the inquiry (room, dates, guests, price from Rooms), then adminAppend to Bookings (Status Confirmed, InquiryID set, Nights, RoomTotal, Taxes, Total calculated) and adminUpdate the inquiry to Confirmed. Warn if the dates overlap another confirmed booking or blocked date (the script also rejects conflicts with an error starting "CONFLICT").
+- Bulk select to change status. Export filtered rows to CSV (prefix cells starting with = + - @ with an apostrophe).
+
+## Bookings
+A list with filters (Status, PaymentStatus, Room, Date range). Columns: ID, Guest, Room, Dates, Nights, Total, Payment, Status. Edit status, payment status, amounts and notes. Mark advance received. Cancel with a reason (saved in Notes). A printable booking confirmation for the guest.
+
+## Calendar
+A month view with one row per room showing confirmed bookings, pending requests and blocked dates in different colours. Click a date range to block it (one adminAppend to BlockedDates per date with a reason) or to add a booking; click a block to remove it (adminDelete). Show a clear message on conflict. Blocking updates the public site's calendar (the public cache is cleared on every admin write).
+
+## Rooms and Prices (Owner only)
+A form for editing Rooms rows (adminUpdate) and adding a room (adminAppend): name, type, beds, max guests, listed price, offer price, taxes, amenities, description, image URLs (comma-separated), Active toggle and sort order, with a live preview of the room card. Note: "Changes appear on the website immediately."
+
+## Reviews
+Pending first. Approve or Reject in one click, and fix typos before approving (adminUpdate Status or Text). Show the average rating of approved reviews.
+
+## Settings (Owner only)
+Edit Settings values (adminUpdate by Key; add a missing key with adminAppend), including the 3 reply templates. Manage AdminUsers (add or remove an email, set Owner or Staff; the script refuses to remove the last Owner). View the AuditLog with filters.
+
+## Notifications
+While the panel is open: a browser notification and sound toggle for new inquiries (checked every 60 seconds), and the tab title shows "(3) New inquiries". Note: the owner email for each inquiry and the 8 AM daily summary are already handled by Apps Script, so the app does NOT send emails.
+
+## Reliability
+Optimistic UI for status changes with rollback on error, clear toasts, and an error state "Could not reach the Sheet. Showing last loaded data." Dates are shown in Asia/Kolkata and currency in INR with Indian number formatting.
+
+# 10. IMAGES
+I will replace images later with my real property photos, so keep all image sources in two places only: room photos come from the Rooms tab's ImageURLs column (comma-separated URLs), and every other image comes from src/data/images.ts and src/data/gallery.ts. Until then, use royalty-free placeholder images (for example https://picsum.photos/seed/<name>/1600/1000), clearly commented as placeholders. Never present generated or stock images as my actual rooms. Write descriptive alt text for every image, lazy-load below-the-fold images, and preload the hero image.
+
+# 11. SEO, ACCESSIBILITY, QUALITY
+- Public pages: a unique title and meta description per page (use react-helmet-async) containing "Bhosale Holiday and Stay", "homestay in Ratnagiri", "Mandavi Beach stay", "budget homestay Ratnagiri". Add LodgingBusiness JSON-LD, FAQ JSON-LD, sitemap.xml, robots.txt and Open Graph tags. Add aggregateRating schema only once real on-site reviews exist.
+- Accessibility: keyboard navigation, visible focus, AA contrast, aria labels, and reduced-motion support in both areas.
+- Clean, commented TypeScript, a shared design-token file for colours, glass and 3D settings, and a single typed API client on the frontend.
+
+# 12. DELIVERABLES
+- The working full-stack app (public site plus /admin) connected to the Sheet.
+- .env.example and a README covering: running locally, setting the environment variables or secrets, creating a Google OAuth Client ID (Web application) with the deployed URL as an Authorised JavaScript origin, adding admin emails to the AdminUsers tab, deploying, and fixing common errors (Unauthorized, CONFLICT, Apps Script redirect, Google sign-in origin mismatch, quota).
+- A demo mode (enabled only when DEMO_MODE=true) with sample data, clearly labelled, which never writes to the real Sheet.
+
+# 13. DO NOT INCLUDE
+Bank offers, "login to unlock deals" prompts, any booking platform's name or branding, an admin link in the navbar, menu or dock, any secret in browser code, or any amenity not listed in section 4.
+
+# 14. FINAL CHECK
+Confirm that:
+- yourdomain.com/admin opens the admin login, while the public navbar, mobile menu and dock contain no admin link, and the only visible link is the tiny "Admin" link in the footer's bottom row;
+- /admin and /api/admin are noindexed, disallowed in robots.txt and excluded from the sitemap;
+- only emails in AdminUsers can sign in, and Staff cannot edit Rooms, Settings or AdminUsers (enforced on the server);
+- no secret or Apps Script URL appears in the browser's network tab or source;
+- every public form adds a row to the Sheet and the inquiry appears in the admin Inquiries page within 60 seconds with a "New" badge;
+- editing a price, room or setting in the admin shows up on the public site immediately;
+- blocked and confirmed dates are greyed out in the public calendar, and double-booking is prevented;
+- unapproved reviews never appear publicly;
+- two people editing the same inquiry do not overwrite each other;
+- the typing title, glass and 3D effects work smoothly and fall back gracefully;
+- both areas work from a 360px phone to 4K with no horizontal scroll;
+- the public site still loads with cached data and a friendly note if the Sheet is unreachable.

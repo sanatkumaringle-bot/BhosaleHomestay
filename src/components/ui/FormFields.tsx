@@ -1,0 +1,287 @@
+import React, { useId, useRef } from 'react';
+import { Calendar, ChevronDown, X } from 'lucide-react';
+
+const SHORT_MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+] as const;
+
+/** Formats an ISO date string (YYYY-MM-DD) in Indian display format (e.g. "2 Dec 2026") */
+export function formatDateIndian(iso: string): string {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  const mon = SHORT_MONTHS[m - 1];
+  if (!mon || !d || !y) return iso;
+  return `${d} ${mon} ${y}`;
+}
+
+/** Adds days to an ISO date string safely in UTC (YYYY-MM-DD) */
+export function addDaysIso(baseIso: string, days: number): string {
+  if (!baseIso || !/^\d{4}-\d{2}-\d{2}$/.test(baseIso)) return baseIso;
+  const [y, m, d] = baseIso.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+export interface DateFieldProps {
+  label?: string;
+  ariaLabel?: string;
+  value: string;
+  onChange: (value: string) => void;
+  min?: string;
+  max?: string;
+  required?: boolean;
+  disabled?: boolean;
+  placeholder?: string;
+  error?: string;
+  /** Compact height on desktop (e.g. dense admin filter bars); stays 52px on mobile */
+  compactDesktop?: boolean;
+  /** Optional surface style */
+  surface?: 'white' | 'cream';
+  /** Show calendar icon beside label (default true when label is provided) */
+  showLabelIcon?: boolean;
+  /** Allow clearing optional date filter values */
+  allowClear?: boolean;
+  className?: string;
+  id?: string;
+  name?: string;
+}
+
+/**
+ * Reusable mobile-safe DateField:
+ * - Renders a styled visual display button showing the Indian-formatted date (e.g. "2 Dec 2026")
+ *   so iPhone Safari and Android Chrome never overflow, clip, or misalign narrow 2-column grids.
+ * - Overlays the real native <input type="date"> across the full hit area (opacity: 0; inset: 0)
+ *   so tapping opens the native iOS/Android date picker reliably and keyboard/form accessibility works.
+ */
+export function DateField({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  min,
+  max,
+  required = false,
+  disabled = false,
+  placeholder = 'Select date',
+  error,
+  compactDesktop = false,
+  surface = 'white',
+  showLabelIcon = true,
+  allowClear = false,
+  className = '',
+  id,
+  name,
+}: DateFieldProps) {
+  const autoId = useId();
+  const inputId = id || autoId;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const formatted = formatDateIndian(value);
+  const desktopSizeClasses = compactDesktop
+    ? 'lg:h-[42px] lg:min-h-[42px] lg:rounded-xl lg:px-2.5 lg:text-xs'
+    : 'lg:h-[44px] lg:min-h-[44px] lg:rounded-xl lg:px-3 lg:text-sm';
+  const bgClass = surface === 'cream' ? 'bg-cream/60' : 'bg-white';
+
+  const handleOpenPicker = () => {
+    if (disabled) return;
+    const el = inputRef.current;
+    if (!el) return;
+    try {
+      if (typeof (el as HTMLInputElement & { showPicker?: () => void }).showPicker === 'function') {
+        (el as HTMLInputElement & { showPicker: () => void }).showPicker();
+      }
+    } catch {
+      // Fallback: native click/focus already handled by the overlaid <input type="date">
+    }
+  };
+
+  return (
+    <div className={`relative min-w-0 w-full ${className}`}>
+      {label && (
+        <label
+          htmlFor={inputId}
+          className="flex items-center gap-1.5 text-[13px] lg:text-xs font-bold lg:font-semibold text-kokum mb-1.5 leading-tight"
+        >
+          {showLabelIcon && (
+            <Calendar className="w-3.5 h-3.5 text-laterite shrink-0" aria-hidden="true" />
+          )}
+          <span className="truncate">{label}</span>
+        </label>
+      )}
+
+      <div
+        className={`relative w-full min-w-0 max-w-full box-border h-[52px] min-h-[52px] ${desktopSizeClasses} rounded-[16px] border ${
+          error ? 'border-hibiscus ring-1 ring-hibiscus/30' : 'border-kokum/15'
+        } ${bgClass} text-ink flex items-center justify-between gap-1.5 px-3 overflow-hidden transition-colors focus-within:ring-2 focus-within:ring-sea/40 focus-within:border-sea ${
+          disabled ? 'opacity-60' : ''
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`min-w-0 flex-1 truncate text-left tabular-nums text-[16px] leading-[52px] lg:leading-normal ${
+            compactDesktop ? 'lg:text-xs' : 'lg:text-sm'
+          } ${formatted ? 'font-medium text-ink' : 'text-ink/50'}`}
+        >
+          {formatted || placeholder}
+        </span>
+
+        {allowClear && value && !disabled ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('');
+            }}
+            aria-label={`Clear ${label || ariaLabel || 'date'}`}
+            className="relative z-20 w-7 h-7 rounded-full hover:bg-sand/70 text-kokum/65 hover:text-kokum flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        ) : (
+          <Calendar
+            className="w-4 h-4 text-kokum/50 shrink-0 pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
+
+        <input
+          ref={inputRef}
+          id={inputId}
+          name={name}
+          type="date"
+          min={min}
+          max={max}
+          value={value}
+          required={required}
+          disabled={disabled}
+          aria-label={!label ? ariaLabel || placeholder : undefined}
+          aria-invalid={error ? 'true' : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          onClick={handleOpenPicker}
+          className="date-field-native absolute inset-0 z-10 w-full h-full min-w-0 max-w-full opacity-0 cursor-pointer disabled:cursor-not-allowed text-[16px]"
+        />
+      </div>
+
+      {error && (
+        <span role="alert" className="mt-1 block text-xs font-medium text-hibiscus">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}
+
+export interface SelectOption {
+  value: string;
+  label: string;
+  disabled?: boolean;
+}
+
+export interface SelectFieldProps {
+  label?: string;
+  ariaLabel?: string;
+  icon?: React.ReactNode;
+  value: string;
+  onChange: (value: string) => void;
+  options?: SelectOption[];
+  children?: React.ReactNode;
+  required?: boolean;
+  disabled?: boolean;
+  error?: string;
+  compactDesktop?: boolean;
+  surface?: 'white' | 'cream';
+  className?: string;
+  id?: string;
+  name?: string;
+}
+
+/**
+ * Reusable mobile-safe SelectField:
+ * - 52px high, 16px font (prevents iOS auto-zoom), rounded 16px, appearance: none + custom chevron
+ * - Full width with min-width: 0 so it never overflows inside flex or grid containers
+ */
+export function SelectField({
+  label,
+  ariaLabel,
+  icon,
+  value,
+  onChange,
+  options,
+  children,
+  required = false,
+  disabled = false,
+  error,
+  compactDesktop = false,
+  surface = 'white',
+  className = '',
+  id,
+  name,
+}: SelectFieldProps) {
+  const autoId = useId();
+  const selectId = id || autoId;
+
+  const desktopSizeClasses = compactDesktop
+    ? 'lg:h-[42px] lg:min-h-[42px] lg:rounded-xl lg:text-xs'
+    : 'lg:h-[44px] lg:min-h-[44px] lg:rounded-xl lg:text-sm';
+  const bgClass = surface === 'cream' ? 'bg-cream/60' : 'bg-white';
+
+  return (
+    <div className={`relative min-w-0 w-full ${className}`}>
+      {label && (
+        <label
+          htmlFor={selectId}
+          className="flex items-center gap-1.5 text-[13px] lg:text-xs font-bold lg:font-semibold text-kokum mb-1.5 leading-tight"
+        >
+          {icon}
+          <span className="truncate">{label}</span>
+        </label>
+      )}
+
+      <div className="relative min-w-0 w-full">
+        <select
+          id={selectId}
+          name={name}
+          value={value}
+          required={required}
+          disabled={disabled}
+          aria-label={!label ? ariaLabel : undefined}
+          aria-invalid={error ? 'true' : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          className={`w-full min-w-0 max-w-full box-border h-[52px] min-h-[52px] ${desktopSizeClasses} rounded-[16px] border ${
+            error ? 'border-hibiscus ring-1 ring-hibiscus/30' : 'border-kokum/15'
+          } ${bgClass} text-ink text-[16px] pl-3.5 pr-10 appearance-none [-webkit-appearance:none] truncate focus:outline-none focus:ring-2 focus:ring-sea/40 focus:border-sea cursor-pointer disabled:opacity-60`}
+        >
+          {options
+            ? options.map((opt) => (
+                <option key={opt.value} value={opt.value} disabled={opt.disabled}>
+                  {opt.label}
+                </option>
+              ))
+            : children}
+        </select>
+
+        <ChevronDown
+          className="pointer-events-none w-4 h-4 text-kokum/65 absolute right-3.5 top-1/2 -translate-y-1/2"
+          aria-hidden="true"
+        />
+      </div>
+
+      {error && (
+        <span role="alert" className="mt-1 block text-xs font-medium text-hibiscus">
+          {error}
+        </span>
+      )}
+    </div>
+  );
+}

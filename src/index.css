@@ -1,0 +1,400 @@
+@import "tailwindcss";
+
+@theme {
+  --color-laterite: #A8432A;
+  --color-kokum: #4A1D2E;
+  --color-palm: #2F6B3F;
+  --color-sea: #1E7F9C;
+  --color-mango: #F4A300;
+  --color-cream: #FBF3E4;
+  --color-sand: #F1E0C5;
+  --color-hibiscus: #E23D75;
+  --color-ink: #2A1C16;
+
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", cursive;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    color: #2A1C16;
+    background-color: #FBF3E4;
+    overflow-x: clip;
+  }
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  img, video, svg {
+    max-width: 100%;
+  }
+
+  html, body, a, button, input, select, textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overflow-x: clip;
+    min-height: 100dvh;
+    font-size: 16px;
+    line-height: 1.55;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  /* iOS Safari & Android Chrome native date input normalization */
+  input[type="date"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    text-align: left;
+  }
+
+  input[type="date"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-width: 0;
+    margin: 0;
+  }
+
+  input[type="date"]::-webkit-datetime-edit {
+    padding: 0;
+    min-width: 0;
+  }
+
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    margin: 0;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  /* Visible accessible keyboard focus ring across both public and admin areas */
+  :focus-visible {
+    outline: 2.5px solid #1E7F9C;
+    outline-offset: 2px;
+  }
+}
+
+/* 2-column date pair grid: equal width with minmax(0, 1fr), collapses to 1-col below 340px */
+.date-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 339px) {
+  .date-pair-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Fluid Typography Helpers */
+.text-fluid-hero {
+  font-size: clamp(28px, 8vw, 40px);
+  line-height: 1.12;
+  letter-spacing: -0.025em;
+}
+
+@media (min-width: 768px) {
+  .text-fluid-hero {
+    font-size: clamp(2rem, 4.4vw, 3.65rem);
+    line-height: 1.08;
+  }
+}
+
+.text-fluid-h1 {
+  font-size: clamp(1.75rem, 6vw, 3rem);
+  line-height: 1.14;
+  letter-spacing: -0.02em;
+}
+
+.text-fluid-h2 {
+  font-size: clamp(1.4rem, 4.5vw, 2.25rem);
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+}
+
+/* Glass Recipes with graceful 90% opaque fallback when backdrop-filter is unsupported */
+.glass-cream {
+  background: rgba(251, 243, 228, 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  transform: translateZ(0);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    0 12px 40px rgba(74, 29, 46, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.glass-cream-strong {
+  background: rgba(251, 243, 228, 0.86);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  transform: translateZ(0);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow:
+    0 14px 44px rgba(74, 29, 46, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
+
+.glass-photo {
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  transform: translateZ(0);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    0 12px 40px rgba(74, 29, 46, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.glass-admin {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
+  transform: translateZ(0);
+  border: 1px solid rgba(74, 29, 46, 0.09);
+  box-shadow: 0 6px 24px rgba(74, 29, 46, 0.06);
+}
+
+/* Mobile performance (< 768px): lighter shadows, remove backdrop blur from cards/surfaces,
+   keep blur(10px) ONLY on top bar, bottom dock, and side drawer (.mobile-glass-bar). */
+@media (max-width: 767px) {
+  .glass-cream {
+    background: rgba(251, 243, 228, 0.94);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 4px 14px rgba(74, 29, 46, 0.08);
+  }
+
+  .glass-cream-strong {
+    background: rgba(251, 243, 228, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 6px 18px rgba(74, 29, 46, 0.1);
+  }
+
+  .glass-photo {
+    background: rgba(42, 28, 22, 0.72);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 4px 14px rgba(42, 28, 22, 0.18);
+  }
+
+  .glass-admin {
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: 0 2px 10px rgba(74, 29, 46, 0.05);
+  }
+
+  /* Dedicated glass blur (10px max) ONLY for top bar, bottom dock, and side drawer on mobile */
+  .mobile-glass-bar {
+    background: rgba(251, 243, 228, 0.88);
+    backdrop-filter: blur(10px) saturate(130%);
+    -webkit-backdrop-filter: blur(10px) saturate(130%);
+    transform: translateZ(0);
+    border: 1px solid rgba(255, 255, 255, 0.65);
+    box-shadow: 0 6px 20px rgba(74, 29, 46, 0.12);
+  }
+}
+
+@media (min-width: 768px) {
+  .mobile-glass-bar {
+    background: rgba(251, 243, 228, 0.84);
+    backdrop-filter: blur(18px) saturate(145%);
+    -webkit-backdrop-filter: blur(18px) saturate(145%);
+    transform: translateZ(0);
+    border: 1px solid rgba(255, 255, 255, 0.62);
+    box-shadow:
+      0 12px 38px rgba(74, 29, 46, 0.15),
+      inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass-cream,
+  .glass-cream-strong,
+  .mobile-glass-bar {
+    background: rgba(251, 243, 228, 0.95);
+  }
+  .glass-photo {
+    background: rgba(42, 28, 22, 0.88);
+  }
+  .glass-admin {
+    background: rgba(255, 255, 255, 0.96);
+  }
+}
+
+/* Content-visibility for long below-the-fold sections */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+/* Hide scrollbars cleanly for horizontal snap carousels & chip bars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 3D Extruded Pill Button */
+.btn-3d-primary {
+  background-color: #A8432A;
+  color: #FFFFFF;
+  box-shadow:
+    0 4px 0 #7C2D1A,
+    0 10px 22px rgba(168, 67, 42, 0.28);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 140ms ease;
+}
+
+.btn-3d-primary:hover:not(:disabled) {
+  background-color: #963922;
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #7C2D1A,
+    0 14px 26px rgba(168, 67, 42, 0.32);
+}
+
+.btn-3d-primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 #7C2D1A,
+    0 4px 10px rgba(168, 67, 42, 0.2);
+}
+
+.btn-3d-mango {
+  background-color: #F4A300;
+  color: #2A1C16;
+  box-shadow:
+    0 4px 0 #BA7A00,
+    0 10px 22px rgba(244, 163, 0, 0.32);
+  transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.btn-3d-mango:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 5px 0 #BA7A00,
+    0 14px 28px rgba(244, 163, 0, 0.38);
+}
+
+.btn-3d-mango:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 #BA7A00,
+    0 4px 12px rgba(244, 163, 0, 0.25);
+}
+
+@media (max-width: 767px) {
+  .btn-3d-primary {
+    box-shadow:
+      0 3px 0 #7C2D1A,
+      0 6px 14px rgba(168, 67, 42, 0.22);
+  }
+  .btn-3d-mango {
+    box-shadow:
+      0 3px 0 #BA7A00,
+      0 6px 14px rgba(244, 163, 0, 0.24);
+  }
+}
+
+/* Typing Cursor Blink */
+@keyframes blink-cursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+.animate-cursor {
+  animation: blink-cursor 1s step-end infinite;
+}
+
+/* Funky 10% Scrolling Ribbon */
+@keyframes konkan-marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+.animate-ribbon {
+  animation: konkan-marquee 26s linear infinite;
+}
+.animate-ribbon:hover,
+.animate-ribbon-paused {
+  animation-play-state: paused;
+}
+
+/* Konkan Arch Image Mask */
+.arch-mask {
+  border-radius: 140px 140px 24px 24px;
+}
+
+/* Tabular figures for currency & metrics */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Home Hero Readability Scrim (desktop preserved; lighter bright-photo scrim on < 1024px) */
+.hero-mist-scrim {
+  background-image:
+    linear-gradient(to right, rgba(42, 28, 22, 0.60), rgba(42, 28, 22, 0.10)),
+    linear-gradient(to bottom, transparent, rgba(42, 28, 22, 0.45)),
+    linear-gradient(rgba(74, 29, 46, 0.12), rgba(74, 29, 46, 0.12));
+}
+
+@media (max-width: 1023px) {
+  .home-hero-box {
+    min-height: 100%;
+    min-height: clamp(480px, 72svh, 700px);
+  }
+
+  .hero-mist-scrim {
+    background-image:
+      linear-gradient(to right, rgba(42, 28, 22, 0.55), rgba(42, 28, 22, 0.08)),
+      linear-gradient(to bottom, transparent, rgba(42, 28, 22, 0.40)),
+      linear-gradient(rgba(74, 29, 46, 0.10), rgba(74, 29, 46, 0.10));
+  }
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-cursor,
+  .animate-ribbon,
+  .animate-pulse {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Print Styles for Admin Guest Booking Confirmation */
+@media print {
+  body {
+    background: #FFFFFF !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
