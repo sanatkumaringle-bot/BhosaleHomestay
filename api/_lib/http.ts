@@ -3,7 +3,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 export interface ApiRequest extends IncomingMessage {
   body?: unknown;
   query?: Record<string, unknown>;
-  cookies?: Record<string, string>;
   ip?: string;
 }
 
@@ -39,9 +38,9 @@ export function parseUrl(req: ApiRequest): URL {
 }
 
 /**
- * Extracts normalized route subpath (e.g. "settings", "inquiries/update") from either:
- * 1. Vercel rewrite query param `__path` (e.g. /api/admin?__path=inquiries/update)
- * 2. Request pathname after `prefix` (e.g. /api/admin/inquiries/update or Express mount)
+ * Extracts normalized route subpath (e.g. "settings", "rooms", "inquiry") from either:
+ * 1. Vercel rewrite query param `__path` (e.g. /api/public?__path=rooms)
+ * 2. Request pathname after `prefix` (e.g. /api/public/rooms or Express mount)
  */
 export function getRouteSubpath(req: ApiRequest, prefix: string): string {
   const url = parseUrl(req);
@@ -59,40 +58,6 @@ export function getRouteSubpath(req: ApiRequest, prefix: string): string {
     pathname = pathname.slice(cleanPrefix.length + 1);
   }
   return pathname.replace(/^\/+|\/+$/g, '');
-}
-
-export function parseCookies(req: ApiRequest): Record<string, string> {
-  if (req.cookies && typeof req.cookies === 'object') {
-    return req.cookies;
-  }
-  const header = req.headers.cookie;
-  const result: Record<string, string> = {};
-  if (!header || typeof header !== 'string') return result;
-
-  for (const part of header.split(';')) {
-    const idx = part.indexOf('=');
-    if (idx <= 0) continue;
-    const key = part.slice(0, idx).trim();
-    const rawVal = part.slice(idx + 1).trim();
-    if (!key) continue;
-    try {
-      result[key] = decodeURIComponent(rawVal);
-    } catch {
-      result[key] = rawVal;
-    }
-  }
-  return result;
-}
-
-export function appendSetCookie(res: ApiResponse, cookieString: string): void {
-  const existing = res.getHeader('Set-Cookie');
-  if (!existing) {
-    res.setHeader('Set-Cookie', cookieString);
-  } else if (Array.isArray(existing)) {
-    res.setHeader('Set-Cookie', [...existing.map(String), cookieString]);
-  } else {
-    res.setHeader('Set-Cookie', [String(existing), cookieString]);
-  }
 }
 
 export async function readJsonBody(req: ApiRequest): Promise<Record<string, unknown>> {
@@ -173,16 +138,8 @@ export function isHttpsRequest(req: ApiRequest): boolean {
   return socketEncrypted || proto === 'https' || origin.startsWith('https://');
 }
 
-export function isEmbeddedIframeRequest(req: ApiRequest): boolean {
-  return (
-    req.headers['x-embedded-context'] === '1' ||
-    req.headers['sec-fetch-dest'] === 'iframe' ||
-    req.headers['sec-fetch-site'] === 'cross-site'
-  );
-}
-
 /**
- * Same-origin CORS allow-list (never wildcard '*' on authenticated endpoints).
+ * Same-origin CORS allow-list.
  * Returns true if the request was already terminated (OPTIONS 204 or blocked 403).
  */
 export function handleCors(req: ApiRequest, res: ApiResponse): boolean {
@@ -197,11 +154,7 @@ export function handleCors(req: ApiRequest, res: ApiResponse): boolean {
     const allowedHosts = new Set([`http://${host}`, `https://${host}`, ...extraOrigins]);
     if (allowedHosts.has(origin)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Credentials', 'true');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Content-Type, X-Requested-With, X-Embedded-Context',
-      );
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
       res.setHeader('Vary', 'Origin');
     } else {

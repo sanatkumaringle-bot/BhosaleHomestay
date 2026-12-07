@@ -1,15 +1,15 @@
-// Shared Konkan design tokens for Bhosale Holiday and Stay (public site + admin panel)
+// Shared Konkan design tokens for Bhosale Holiday and Stay
 
 export const KONKAN_COLORS = {
   laterite: '#A8432A', // Primary buttons, active states, logo
-  kokum: '#4A1D2E', // Headings, footer, dark bands, admin sidebar
+  kokum: '#4A1D2E', // Headings, footer, dark bands
   palm: '#2F6B3F', // Icons, success
   sea: '#1E7F9C', // Links, glass tints, info
-  mango: '#F4A300', // Highlights, stars, CTA on dark, "New" highlights
+  mango: '#F4A300', // Highlights, stars, CTA on dark
   cream: '#FBF3E4', // Page background
   sand: '#F1E0C5', // Soft sections
   white: '#FFFFFF',
-  hibiscus: '#E23D75', // Funky 10% on public site; alerts in admin
+  hibiscus: '#E23D75', // Funky 10% accent & validation alerts
   ink: '#2A1C16', // Primary body text
 } as const;
 

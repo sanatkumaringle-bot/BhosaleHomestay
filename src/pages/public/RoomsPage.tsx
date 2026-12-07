@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Car, Clock, ShieldCheck, Waves, Zap } from 'lucide-react';
+import { ArrowRight, Car, Clock, MessageCircle, ShieldCheck, Waves, Zap } from 'lucide-react';
 import { usePublicData } from '../../context/PublicDataContext';
+import { buildOwnerWhatsAppUrl, resolveOwnerContact } from '../../data/contact';
 import { SITE_IMAGES } from '../../data/images';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { formatINR } from '../../shared/validation';
@@ -15,6 +16,7 @@ type RoomFilter = 'All' | 'AC' | 'Non-AC';
 
 export function RoomsPage() {
   const { rooms, settings, loading } = usePublicData();
+  const contact = resolveOwnerContact(settings);
   const [filter, setFilter] = useState<RoomFilter>('All');
 
   const filteredRooms = useMemo(() => {
@@ -224,6 +226,18 @@ export function RoomsPage() {
                           >
                             Photos &amp; Details
                           </Link>
+                          <a
+                            href={buildOwnerWhatsAppUrl(
+                              contact.whatsappNumber,
+                              `Hello! I have a question about ${room.Name} (${room.RoomNumber}).`,
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full min-h-[44px] rounded-full bg-palm/10 border border-palm/20 px-4 py-2 text-xs font-semibold text-palm hover:bg-palm hover:text-white inline-flex items-center justify-center gap-1.5 transition-colors"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Ask on WhatsApp</span>
+                          </a>
                         </div>
                       </div>
                     </div>

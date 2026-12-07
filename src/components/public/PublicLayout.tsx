@@ -20,9 +20,9 @@ import {
   X,
 } from 'lucide-react';
 import { usePublicData } from '../../context/PublicDataContext';
+import { buildOwnerWhatsAppUrl, resolveOwnerContact } from '../../data/contact';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { useFocusTrap, useKeyboardOpen, useScrollLock } from '../../hooks/useMobileUX';
-import { buildWhatsAppUrl } from '../../shared/validation';
 import { BrandLogo } from './BrandLogo';
 
 interface NavLinkItem {
@@ -50,7 +50,7 @@ const MORE_NAV: NavLinkItem[] = [
 const DRAWER_LINKS: NavLinkItem[] = [...PRIMARY_NAV, ...MORE_NAV];
 
 export function PublicLayout() {
-  const { settings, staleNotice, config } = usePublicData();
+  const { settings, config } = usePublicData();
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
   const keyboardOpen = useKeyboardOpen();
@@ -108,13 +108,12 @@ export function PublicLayout() {
   }, []);
 
   const isMoreActive = location.pathname === '/plan' || location.pathname === '/contact';
-  const phoneHref = settings.phone ? `tel:${settings.phone.replace(/\s+/g, '')}` : '/contact';
-  const whatsappUrl = settings.whatsapp
-    ? buildWhatsAppUrl(
-        settings.whatsapp,
-        'Namaste! I would like to enquire about rooms at Bhosale Holiday and Stay, Ratnagiri.',
-      )
-    : '/contact';
+  const contact = resolveOwnerContact(settings);
+  const phoneHref = contact.phoneTel;
+  const whatsappUrl = buildOwnerWhatsAppUrl(
+    contact.whatsappNumber,
+    'Hello Bhosale Holiday and Stay! I would like to ask a question.',
+  );
 
   const handleDrawerTouchStart = (e: React.TouchEvent) => {
     const touch = e.touches[0];
@@ -150,16 +149,6 @@ export function PublicLayout() {
       {config.demoMode && (
         <div className="bg-mango text-ink text-center text-xs font-semibold py-1.5 px-4">
           Demo Mode — Sample data only. Changes do not write to the live Google Sheet.
-        </div>
-      )}
-
-      {/* Offline / Cached fallback friendly note */}
-      {staleNotice && (
-        <div
-          role="status"
-          className="bg-sand text-kokum text-center text-xs font-medium py-1.5 px-4 border-b border-kokum/10"
-        >
-          {staleNotice}
         </div>
       )}
 
@@ -210,7 +199,7 @@ export function PublicLayout() {
               </NavLink>
             ))}
 
-            {/* More Dropdown (Plan Your Stay & Contact ONLY — NO Admin link) */}
+            {/* More Dropdown (Plan Your Stay & Contact) */}
             <div ref={moreRef} className="relative">
               <button
                 type="button"
@@ -290,7 +279,7 @@ export function PublicLayout() {
         </div>
       </header>
 
-      {/* COMPACT MOBILE GLASS SIDE DRAWER (Right side, min(86vw, 360px), 40% dark dim backdrop, NO Admin link) */}
+      {/* COMPACT MOBILE GLASS SIDE DRAWER (Right side, min(86vw, 360px), 40% dark dim backdrop) */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50 lg:hidden flex justify-end items-start">
@@ -380,47 +369,27 @@ export function PublicLayout() {
 
               {/* 3. Two quick-action buttons side by side: Call and WhatsApp */}
               <div className="px-4 pt-3 pb-2 border-t border-kokum/10 grid grid-cols-2 gap-2.5 shrink-0">
-                {settings.phone ? (
-                  <a
-                    href={phoneHref}
-                    onClick={closeDrawer}
-                    className="min-h-[44px] rounded-xl bg-white border border-kokum/15 text-kokum text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-sand/50 transition-colors"
-                  >
-                    <Phone className="w-4 h-4 text-laterite" aria-hidden="true" />
-                    <span>Call</span>
-                  </a>
-                ) : (
-                  <Link
-                    to="/contact"
-                    onClick={closeDrawer}
-                    className="min-h-[44px] rounded-xl bg-white border border-kokum/15 text-kokum text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-sand/50 transition-colors"
-                  >
-                    <Phone className="w-4 h-4 text-laterite" aria-hidden="true" />
-                    <span>Call</span>
-                  </Link>
-                )}
+                <a
+                  href={phoneHref}
+                  onClick={closeDrawer}
+                  aria-label={`Call ${contact.phoneDisplay}`}
+                  className="min-h-[44px] rounded-xl bg-white border border-kokum/15 text-kokum text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-sand/50 transition-colors"
+                >
+                  <Phone className="w-4 h-4 text-laterite" aria-hidden="true" />
+                  <span>Call</span>
+                </a>
 
-                {settings.whatsapp ? (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={closeDrawer}
-                    className="min-h-[44px] rounded-xl bg-palm/12 border border-palm/25 text-palm text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-palm hover:text-white transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                    <span>WhatsApp</span>
-                  </a>
-                ) : (
-                  <Link
-                    to="/contact"
-                    onClick={closeDrawer}
-                    className="min-h-[44px] rounded-xl bg-palm/12 border border-palm/25 text-palm text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-palm hover:text-white transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                    <span>WhatsApp</span>
-                  </Link>
-                )}
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={closeDrawer}
+                  aria-label="Message on WhatsApp"
+                  className="min-h-[44px] rounded-xl bg-palm/12 border border-palm/25 text-palm text-sm font-semibold inline-flex items-center justify-center gap-2 hover:bg-palm hover:text-white transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
               </div>
 
               {/* 4. Full-width Book Now button at bottom */}
@@ -444,7 +413,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      {/* KOKUM MAROON FOOTER (compact & centred on mobile; bottom padding clears raised dock + 24px; ONLY place with tiny Admin link) */}
+      {/* KOKUM MAROON FOOTER (compact & centred on mobile; bottom padding clears raised dock + 24px) */}
       <footer className="bg-kokum text-cream/90 mt-8 lg:mt-16">
         <div className="mx-auto max-w-[1200px] px-4 sm:px-6 pt-10 lg:pt-12 pb-[calc(7.25rem+env(safe-area-inset-bottom))] lg:pb-8 text-center md:text-left">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 md:gap-10 pb-8 md:pb-10 border-b border-white/15">
@@ -508,26 +477,22 @@ export function PublicLayout() {
                 Connect Directly
               </h2>
               <div className="flex flex-wrap justify-center md:justify-start items-center gap-2.5">
-                {settings.phone && (
-                  <a
-                    href={`tel:${settings.phone.replace(/\s+/g, '')}`}
-                    aria-label="Call Bhosale Holiday and Stay"
-                    className="w-11 h-11 rounded-full bg-white/10 hover:bg-laterite text-white flex items-center justify-center transition-colors"
-                  >
-                    <Phone className="w-4 h-4" />
-                  </a>
-                )}
-                {settings.whatsapp && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="WhatsApp Bhosale Holiday and Stay"
-                    className="w-11 h-11 rounded-full bg-white/10 hover:bg-palm text-white flex items-center justify-center transition-colors"
-                  >
-                    <MessageCircle className="w-4 h-4" />
-                  </a>
-                )}
+                <a
+                  href={phoneHref}
+                  aria-label={`Call Bhosale Holiday and Stay at ${contact.phoneDisplay}`}
+                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-laterite text-white flex items-center justify-center transition-colors"
+                >
+                  <Phone className="w-4 h-4" />
+                </a>
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="WhatsApp Bhosale Holiday and Stay"
+                  className="w-11 h-11 rounded-full bg-white/10 hover:bg-palm text-white flex items-center justify-center transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4" />
+                </a>
                 {settings.email && (
                   <a
                     href={`mailto:${settings.email}`}
@@ -545,22 +510,21 @@ export function PublicLayout() {
                   <MapPin className="w-4 h-4" />
                 </Link>
               </div>
-              <p className="mt-3 text-xs text-cream/65">
+              <a
+                href={phoneHref}
+                className="mt-3 text-sm font-semibold text-cream/90 hover:text-mango transition-colors tabular-nums"
+              >
+                {contact.phoneDisplay}
+              </a>
+              <p className="mt-1 text-xs text-cream/65">
                 Ratnagiri, Maharashtra · {PROPERTY_FACTS.host.replyTime}
               </p>
             </div>
           </div>
 
-          {/* Bottom copyright row with the ONLY visible Admin link (tiny, low-contrast, far right) */}
+          {/* Bottom copyright row */}
           <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4 text-xs text-cream/60">
             <p>© {new Date().getFullYear()} Bhosale Holiday and Stay. All rights reserved.</p>
-            <Link
-              to="/admin"
-              aria-label="Admin sign in"
-              className="text-[11px] text-cream/40 hover:text-cream/75 transition-colors px-1 py-0.5"
-            >
-              Admin
-            </Link>
           </div>
         </div>
       </footer>
@@ -606,25 +570,15 @@ export function PublicLayout() {
               <span>Book</span>
             </Link>
 
-            {settings.whatsapp ? (
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] leading-tight font-medium text-palm"
-              >
-                <MessageCircle className="w-[22px] h-[22px]" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </a>
-            ) : (
-              <Link
-                to="/contact"
-                className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] leading-tight font-medium text-palm"
-              >
-                <MessageCircle className="w-[22px] h-[22px]" aria-hidden="true" />
-                <span>WhatsApp</span>
-              </Link>
-            )}
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[44px] flex flex-col items-center justify-center gap-0.5 rounded-2xl text-[11px] leading-tight font-medium text-palm"
+            >
+              <MessageCircle className="w-[22px] h-[22px]" aria-hidden="true" />
+              <span>WhatsApp</span>
+            </a>
           </div>
         </nav>
       )}

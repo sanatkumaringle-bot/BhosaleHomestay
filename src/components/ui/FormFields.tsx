@@ -44,7 +44,7 @@ export interface DateFieldProps {
   disabled?: boolean;
   placeholder?: string;
   error?: string;
-  /** Compact height on desktop (e.g. dense admin filter bars); stays 52px on mobile */
+  /** Compact height on desktop (e.g. dense filter bars); stays 52px on mobile */
   compactDesktop?: boolean;
   /** Optional surface style */
   surface?: 'white' | 'cream';

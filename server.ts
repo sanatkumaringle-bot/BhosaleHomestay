@@ -4,7 +4,6 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
-import adminHandler from './api/admin.js';
 import notFoundHandler from './api/not-found.js';
 import publicHandler from './api/public.js';
 
@@ -19,19 +18,9 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
 
-  // Strict noindex header on /admin page routes (API routes set their own headers)
-  app.use('/admin', (_req, res, next) => {
-    res.setHeader('X-Robots-Tag', 'noindex, nofollow');
-    res.setHeader('Cache-Control', 'no-store');
-    next();
-  });
-
   // Delegate /api/* directly to the exact same Vercel serverless function handlers
   app.use('/api/public', (req, res) => {
     void publicHandler(req, res);
-  });
-  app.use('/api/admin', (req, res) => {
-    void adminHandler(req, res);
   });
   app.use('/api', (req, res) => {
     void notFoundHandler(req, res);

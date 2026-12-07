@@ -1,6 +1,7 @@
 import React from 'react';
 import { Helmet } from 'react-helmet-async';
 import { usePublicData } from '../../context/PublicDataContext';
+import { resolveOwnerContact } from '../../data/contact';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 
 interface SeoHeadProps {
@@ -19,6 +20,7 @@ export function SeoHead({
   faqs,
 }: SeoHeadProps) {
   const { settings, reviews, rooms } = usePublicData();
+  const contact = resolveOwnerContact(settings);
   const origin = typeof window !== 'undefined' ? window.location.origin : '';
   const canonical = `${origin}${path}`;
 
@@ -51,7 +53,7 @@ export function SeoHead({
           addressCountry: 'IN',
           ...(settings.address ? { streetAddress: settings.address } : {}),
         },
-        ...(settings.phone ? { telephone: settings.phone } : {}),
+        telephone: contact.phoneE164,
         ...(approvedCount > 0 && avgOnSiteRating
           ? {
               aggregateRating: {

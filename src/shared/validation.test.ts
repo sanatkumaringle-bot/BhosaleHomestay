@@ -16,6 +16,16 @@ import {
   validateInquiryPayload,
   validateReviewPayload,
 } from './validation';
+import {
+  buildEnquiryWhatsAppMessage,
+  buildOwnerWhatsAppUrl,
+  normalizeOwnerDigits,
+  OWNER_PHONE_DISPLAY,
+  OWNER_PHONE_E164,
+  OWNER_PHONE_TEL,
+  OWNER_WHATSAPP,
+  resolveOwnerContact,
+} from '../data/contact';
 
 test('Indian mobile phone normalization and validation', () => {
   assert.equal(normalizeIndianPhone('+91 98221-44567'), '9822144567');
@@ -149,3 +159,96 @@ test('Sheet boolean parsing and payload validation', () => {
   });
   assert.equal(goodReview.valid, true);
 });
+
+test('Owner contact normalization and Settings fallback', () => {
+  assert.equal(OWNER_PHONE_DISPLAY, '+91 82757 52262');
+  assert.equal(OWNER_PHONE_TEL, 'tel:+918275752262');
+  assert.equal(OWNER_PHONE_E164, '+918275752262');
+  assert.equal(OWNER_WHATSAPP, '918275752262');
+
+  assert.equal(normalizeOwnerDigits('8275752262'), '918275752262');
+  assert.equal(normalizeOwnerDigits('+91 82757-52262'), '918275752262');
+  assert.equal(normalizeOwnerDigits('08275752262'), '918275752262');
+  assert.equal(normalizeOwnerDigits(''), '918275752262');
+
+  const fallback = resolveOwnerContact({ phone: '', whatsapp: '' });
+  assert.equal(fallback.phoneDisplay, '+91 82757 52262');
+  assert.equal(fallback.phoneTel, 'tel:+918275752262');
+  assert.equal(fallback.phoneE164, '+918275752262');
+  assert.equal(fallback.whatsappNumber, '918275752262');
+
+  const overridden = resolveOwnerContact({ phone: '8275752262', whatsapp: '+91 82757-52262' });
+  assert.equal(overridden.phoneDisplay, '+91 82757 52262');
+  assert.equal(overridden.phoneTel, 'tel:+918275752262');
+  assert.equal(overridden.whatsappNumber, '918275752262');
+
+  const url = buildOwnerWhatsAppUrl('', 'Hello!');
+  assert.equal(url, 'https://wa.me/918275752262?text=Hello!');
+});
+
+test('WhatsApp enquiry message format, optional lines, and 900-char limit', () => {
+  const bookMsg = buildEnquiryWhatsAppMessage({
+    kind: 'book',
+    name: 'Aarav Deshmukh',
+    phone: '8275752262',
+    checkIn: '2026-12-10',
+    checkOut: '2026-12-12',
+    nights: 2,
+    room: 'Deluxe AC Room (103)',
+    guests: 2,
+    message: 'Arriving around 1 PM.',
+    refId: 'INQ-20261201-001',
+  });
+  assert.equal(
+    bookMsg,
+    [
+      'Hello Bhosale Holiday and Stay! I would like to book a stay.',
+      'Name: Aarav Deshmukh',
+      'Phone: 8275752262',
+      'Dates: 2026-12-10 to 2026-12-12 (2 nights)',
+      'Room: Deluxe AC Room (103)',
+      'Guests: 2',
+      'Message: Arriving around 1 PM.',
+      'Ref: INQ-20261201-001',
+    ].join('\n'),
+  );
+
+  // Question omits unfilled Dates, Room, Guests, Ref
+  const questionMsg = buildEnquiryWhatsAppMessage({
+    kind: 'question',
+    name: 'Meera Joshi',
+    phone: '8275752262',
+    message: 'Is parking available?',
+  });
+  assert.equal(
+    questionMsg,
+    [
+      'Hello Bhosale Holiday and Stay! I would like to ask a question.',
+      'Name: Meera Joshi',
+      'Phone: 8275752262',
+      'Message: Is parking available?',
+    ].join('\n'),
+  );
+  assert.equal(questionMsg.includes('Dates:'), false);
+  assert.equal(questionMsg.includes('Room:'), false);
+  assert.equal(questionMsg.includes('Guests:'), false);
+  assert.equal(questionMsg.includes('Ref:'), false);
+
+  // Truncates only free-text Message when very long, staying strictly under 900 chars and keeping Ref
+  const longMsg = buildEnquiryWhatsAppMessage({
+    kind: 'book',
+    name: 'Aarav Deshmukh',
+    phone: '8275752262',
+    checkIn: '2026-12-10',
+    checkOut: '2026-12-12',
+    nights: 2,
+    room: 'Deluxe AC Room (103)',
+    guests: 2,
+    message: 'X'.repeat(1200),
+    refId: 'INQ-20261201-999',
+  });
+  assert.ok(longMsg.length < 900);
+  assert.ok(longMsg.endsWith('Ref: INQ-20261201-999'));
+  assert.ok(longMsg.includes('…\nRef: INQ-20261201-999'));
+});
+

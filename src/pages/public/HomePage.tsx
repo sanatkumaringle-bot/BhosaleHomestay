@@ -12,6 +12,7 @@ import {
   Waves,
 } from 'lucide-react';
 import { usePublicData } from '../../context/PublicDataContext';
+import { resolveOwnerContact } from '../../data/contact';
 import { SITE_IMAGES } from '../../data/images';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { useInView } from '../../hooks/useMobileUX';
@@ -30,6 +31,7 @@ const GUEST_OPTIONS = Array.from({ length: 10 }, (_, idx) => {
 
 export function HomePage() {
   const { rooms, settings, reviews, loading } = usePublicData();
+  const contact = resolveOwnerContact(settings);
   const navigate = useNavigate();
   const heroRef = useRef<HTMLElement>(null);
   const ribbonRef = useRef<HTMLDivElement>(null);
@@ -358,6 +360,7 @@ export function HomePage() {
               icon: ShieldCheck,
               title: 'Verified host',
               text: `Hosted by ${PROPERTY_FACTS.host.name}.`,
+              phone: true,
               accent: 'text-palm bg-palm/10',
             },
             {
@@ -381,6 +384,14 @@ export function HomePage() {
                       {tile.title}
                     </h2>
                     <p className="mt-1 text-xs sm:text-sm text-ink/75 leading-snug">{tile.text}</p>
+                    {'phone' in tile && tile.phone && (
+                      <a
+                        href={contact.phoneTel}
+                        className="mt-1 inline-block text-xs font-semibold text-sea hover:underline tabular-nums"
+                      >
+                        {contact.phoneDisplay}
+                      </a>
+                    )}
                   </div>
                 </div>
               </ScrollReveal>

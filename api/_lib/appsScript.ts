@@ -257,22 +257,6 @@ function requirePublicSheetEnv(): { url: string; secret: string } {
   };
 }
 
-function requireAdminSheetEnv(): { url: string; secret: string } {
-  const missing = getMissingEnvVars(['APPS_SCRIPT_URL', 'ADMIN_SECRET']);
-  if (missing.length > 0) {
-    throw new AppsScriptError(
-      'Server environment variables are not configured.',
-      500,
-      false,
-      'NOT_CONFIGURED',
-      missing,
-    );
-  }
-  return {
-    url: getEnvValue('APPS_SCRIPT_URL'),
-    secret: getEnvValue('ADMIN_SECRET'),
-  };
-}
 
 async function fetchPublicAction<T>(
   action: 'rooms' | 'settings' | 'reviews' | 'unavailable',
@@ -312,7 +296,6 @@ export async function getPublicRooms() {
     return {
       data: FALLBACK_ROOMS,
       stale: true,
-      notice: 'Showing standard rooms. Final prices confirmed by host.',
       demoMode: false,
     };
   }
@@ -331,7 +314,6 @@ export async function getPublicSettings() {
     return {
       data: FALLBACK_PUBLIC_SETTINGS,
       stale: true,
-      notice: 'Live booking sheet is currently unreachable. Showing last known homestay information.',
       demoMode: false,
     };
   }
@@ -350,7 +332,6 @@ export async function getPublicReviews() {
     return {
       data: [] as Review[],
       stale: true,
-      notice: 'Live booking sheet is currently unreachable. Showing last known homestay information.',
       demoMode: false,
     };
   }
@@ -369,7 +350,6 @@ export async function getPublicUnavailable() {
     return {
       data: [] as UnavailableSlot[],
       stale: true,
-      notice: 'Live booking sheet is currently unreachable. Showing last known homestay information.',
       demoMode: false,
     };
   }
@@ -428,97 +408,3 @@ export async function submitPublicReview(payload: {
   });
 }
 
-// --- Admin Apps Script Calls (Never cached; always pass user identity) ---
-
-export async function adminListSheet<T>(sheet: string, user: string): Promise<T[]> {
-  if (isDemoMode()) {
-    return demoStore.adminList(sheet) as T[];
-  }
-  const { url, secret } = requireAdminSheetEnv();
-  const data = await callAppsScript<T[]>('POST', url, `adminList:${sheet}`, {
-    action: 'adminList',
-    secret,
-    user,
-    sheet,
-  });
-  return Array.isArray(data) ? data : [];
-}
-
-export async function adminAppendSheet<T>(
-  sheet: string,
-  row: Record<string, unknown>,
-  user: string,
-): Promise<T> {
-  if (isDemoMode()) {
-    try {
-      return demoStore.adminAppend(sheet, row, user) as T;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to save record.';
-      const isConflict = msg.toUpperCase().startsWith('CONFLICT');
-      throw new AppsScriptError(msg, isConflict ? 409 : 400, isConflict);
-    }
-  }
-  const { url, secret } = requireAdminSheetEnv();
-  return callAppsScript<T>('POST', url, `adminAppend:${sheet}`, {
-    action: 'adminAppend',
-    secret,
-    user,
-    sheet,
-    row,
-  });
-}
-
-export async function adminUpdateSheet<T>(
-  sheet: string,
-  id: string,
-  fields: Record<string, unknown>,
-  user: string,
-  expectedLastUpdated?: string,
-): Promise<T> {
-  if (isDemoMode()) {
-    try {
-      return demoStore.adminUpdate(sheet, id, fields, user, expectedLastUpdated) as T;
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to update record.';
-      const isConflict = msg.toUpperCase().startsWith('CONFLICT');
-      throw new AppsScriptError(
-        isConflict ? 'Someone else changed this record. Reloading and please retry.' : msg,
-        isConflict ? 409 : 400,
-        isConflict,
-      );
-    }
-  }
-  const { url, secret } = requireAdminSheetEnv();
-  return callAppsScript<T>('POST', url, `adminUpdate:${sheet}`, {
-    action: 'adminUpdate',
-    secret,
-    user,
-    sheet,
-    id,
-    fields,
-    ...(expectedLastUpdated ? { expectedLastUpdated } : {}),
-  });
-}
-
-export async function adminDeleteSheet(
-  sheet: 'BlockedDates',
-  match: Record<string, string>,
-  user: string,
-): Promise<unknown> {
-  if (isDemoMode()) {
-    try {
-      return demoStore.adminDelete(sheet, match, user);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to delete record.';
-      throw new AppsScriptError(msg, 400);
-    }
-  }
-  const { url, secret } = requireAdminSheetEnv();
-  return callAppsScript<unknown>('POST', url, `adminDelete:${sheet}`, {
-    action: 'adminDelete',
-    secret,
-    user,
-    sheet,
-    match,
-  });
-}

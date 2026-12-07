@@ -270,7 +270,7 @@ export function expandStayDates(checkIn: string, checkOut: string): string[] {
   return dates;
 }
 
-/** Expand inclusive date range [start, end] for admin blocking */
+/** Expand inclusive date range [start, end] */
 export function expandInclusiveDates(start: string, end: string): string[] {
   if (!isValidIsoDate(start) || !isValidIsoDate(end) || end < start) return [];
   const [y1, m1, d1] = start.split('-').map(Number);
@@ -351,7 +351,10 @@ export function escapeCsvCell(value: unknown): string {
 
 /** Build WhatsApp deep link with sanitized phone and URL-encoded message */
 export function buildWhatsAppUrl(whatsappNumber: string, message: string): string {
-  const digits = String(whatsappNumber || '').replace(/[^\d]/g, '');
+  let digits = String(whatsappNumber || '').replace(/[^\d]/g, '');
+  if (digits.length === 11 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
   const full = digits.length === 10 ? `91${digits}` : digits;
   if (!full) return '#';
   return `https://wa.me/${full}?text=${encodeURIComponent(message)}`;

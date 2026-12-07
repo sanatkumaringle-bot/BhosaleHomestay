@@ -6,16 +6,24 @@ import {
   ChevronDown,
   Clock,
   MapPin,
+  MessageCircle,
+  Phone,
   ShieldAlert,
   Train,
   UserCheck,
 } from 'lucide-react';
 import { usePublicData } from '../../context/PublicDataContext';
+import { buildOwnerWhatsAppUrl, resolveOwnerContact } from '../../data/contact';
 import { HOUSE_RULES, PLAN_FAQS, PROPERTY_FACTS } from '../../data/siteFacts';
 import { SeoHead } from '../../components/public/SeoHead';
 
 export function PlanPage() {
   const { settings } = usePublicData();
+  const contact = resolveOwnerContact(settings);
+  const planWhatsappUrl = buildOwnerWhatsAppUrl(
+    contact.whatsappNumber,
+    'Hello! I have a question from the Plan Your Stay page at Bhosale Holiday and Stay.',
+  );
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   return (
@@ -104,12 +112,30 @@ export function PlanPage() {
               Reachable via NH-66 from Mumbai (~6–7 hrs), Pune (~6 hrs), and Goa (~4.5 hrs).
               [CONFIRM travel notes &amp; exact Google Maps pin]
             </p>
-            <Link
-              to="/contact"
-              className="mt-2.5 min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-sea hover:underline"
-            >
-              <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> View map &amp; contact
-            </Link>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+              <Link
+                to="/contact"
+                className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-sea hover:underline"
+              >
+                <MapPin className="w-3.5 h-3.5" aria-hidden="true" /> View map &amp; contact
+              </Link>
+              <a
+                href={contact.phoneTel}
+                className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-kokum hover:text-laterite tabular-nums"
+              >
+                <Phone className="w-3.5 h-3.5 text-laterite" aria-hidden="true" />
+                <span>{contact.phoneDisplay}</span>
+              </a>
+              <a
+                href={planWhatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[44px] inline-flex items-center gap-1 text-xs font-semibold text-palm hover:underline"
+              >
+                <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
           </div>
 
           {/* Cancellation Policy from Settings */}

@@ -1,9 +1,17 @@
 import React, { useRef, useState } from 'react';
 import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
-import { publicApi } from '../../api/client';
+import { ApiClientError, publicApi } from '../../api/client';
 import { usePublicData } from '../../context/PublicDataContext';
+import {
+  buildEnquiryWhatsAppMessage,
+  buildOwnerWhatsAppUrl,
+  raceWithTimeout,
+  redirectToWhatsApp,
+  resolveOwnerContact,
+  SHEET_SAVE_REDIRECT_TIMEOUT_MS,
+} from '../../data/contact';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
-import { buildWhatsAppUrl, validateInquiryPayload } from '../../shared/validation';
+import { validateInquiryPayload } from '../../shared/validation';
 import { SeoHead } from '../../components/public/SeoHead';
 
 export function ContactPage() {
@@ -18,23 +26,29 @@ export function ContactPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [sentId, setSentId] = useState<string | null>(null);
+  const [sentState, setSentState] = useState<{ inquiryId: string | null; waUrl: string } | null>(
+    null,
+  );
 
-  const whatsappUrl = settings.whatsapp
-    ? buildWhatsAppUrl(
-        settings.whatsapp,
-        'Namaste Susmej! I have an enquiry about Bhosale Holiday and Stay, Ratnagiri.',
-      )
-    : null;
+  const contact = resolveOwnerContact(settings);
+  const whatsappUrl = buildOwnerWhatsAppUrl(
+    contact.whatsappNumber,
+    'Hello! I have a question from the Contact page of Bhosale Holiday and Stay.',
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedEmail = email.trim();
+    const trimmedMessage = message.trim();
+
     const check = validateInquiryPayload({
-      name,
-      phone,
-      email,
-      message,
+      name: trimmedName,
+      phone: trimmedPhone,
+      email: trimmedEmail,
+      message: trimmedMessage,
       type: 'Enquiry',
     });
     setFieldErrors(check.errors);
@@ -42,28 +56,52 @@ export function ContactPage() {
 
     setSubmitting(true);
     try {
-      const res = await publicApi.submitInquiry({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        message: message.trim(),
-        type: 'Enquiry',
-        source: 'Contact page',
-        website,
-        formLoadedAt: formLoadedAt.current,
+      const saveResult = await raceWithTimeout(
+        publicApi.submitInquiry({
+          name: trimmedName,
+          phone: trimmedPhone,
+          email: trimmedEmail,
+          message: trimmedMessage,
+          type: 'Enquiry',
+          source: 'Contact page',
+          website,
+          formLoadedAt: formLoadedAt.current,
+        }),
+        SHEET_SAVE_REDIRECT_TIMEOUT_MS,
+      );
+
+      // Keep anti-spam & server-side field validation intact
+      if (
+        saveResult.status === 'rejected' &&
+        saveResult.error instanceof ApiClientError &&
+        saveResult.error.status === 400
+      ) {
+        if (saveResult.error.fieldErrors) {
+          setFieldErrors(saveResult.error.fieldErrors);
+        }
+        setError(saveResult.error.message);
+        return;
+      }
+
+      const refId =
+        saveResult.status === 'resolved' ? saveResult.value.data?.inquiryId || null : null;
+
+      const waMessage = buildEnquiryWhatsAppMessage({
+        kind: 'question',
+        name: trimmedName,
+        phone: trimmedPhone,
+        message: trimmedMessage,
+        refId: refId || undefined,
       });
-      setSentId(res.data?.inquiryId || 'Received');
+      const waUrl = buildOwnerWhatsAppUrl(contact.whatsappNumber, waMessage);
+
+      setSentState({ inquiryId: refId, waUrl });
       setName('');
       setPhone('');
       setEmail('');
       setMessage('');
       formLoadedAt.current = Date.now();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Could not send your enquiry. Please try again or WhatsApp us.',
-      );
+      redirectToWhatsApp(waUrl);
     } finally {
       setSubmitting(false);
     }
@@ -105,37 +143,33 @@ export function ContactPage() {
                 </div>
               )}
 
-              {settings.phone && (
-                <div className="flex items-start gap-3">
-                  <Phone className="w-5 h-5 text-laterite shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <div className="text-xs font-semibold text-ink/60">Phone</div>
-                    <a
-                      href={`tel:${settings.phone.replace(/\s+/g, '')}`}
-                      className="text-sm font-semibold text-sea hover:underline tabular-nums"
-                    >
-                      {settings.phone}
-                    </a>
-                  </div>
+              <div className="flex items-start gap-3">
+                <Phone className="w-5 h-5 text-laterite shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <div className="text-xs font-semibold text-ink/60">Phone</div>
+                  <a
+                    href={contact.phoneTel}
+                    className="text-sm font-semibold text-sea hover:underline tabular-nums"
+                  >
+                    {contact.phoneDisplay}
+                  </a>
                 </div>
-              )}
+              </div>
 
-              {whatsappUrl && (
-                <div className="flex items-start gap-3">
-                  <MessageCircle className="w-5 h-5 text-palm shrink-0 mt-0.5" aria-hidden="true" />
-                  <div>
-                    <div className="text-xs font-semibold text-ink/60">WhatsApp</div>
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm font-semibold text-palm hover:underline"
-                    >
-                      Message on WhatsApp
-                    </a>
-                  </div>
+              <div className="flex items-start gap-3">
+                <MessageCircle className="w-5 h-5 text-palm shrink-0 mt-0.5" aria-hidden="true" />
+                <div>
+                  <div className="text-xs font-semibold text-ink/60">WhatsApp</div>
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm font-semibold text-palm hover:underline"
+                  >
+                    Message on WhatsApp
+                  </a>
                 </div>
-              )}
+              </div>
 
               {settings.email && (
                 <div className="flex items-start gap-3">
@@ -154,26 +188,22 @@ export function ContactPage() {
 
               {/* Full-width quick-action buttons on mobile (Call, WhatsApp, Directions) */}
               <div className="pt-2 border-t border-kokum/10 flex flex-col sm:flex-row sm:flex-wrap gap-2.5 lg:hidden">
-                {settings.phone && (
-                  <a
-                    href={`tel:${settings.phone.replace(/\s+/g, '')}`}
-                    className="w-full sm:flex-1 min-h-[48px] rounded-full btn-3d-primary px-5 py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
-                  >
-                    <Phone className="w-4 h-4" aria-hidden="true" />
-                    <span>Call</span>
-                  </a>
-                )}
-                {whatsappUrl && (
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full sm:flex-1 min-h-[48px] rounded-full bg-palm text-white px-5 py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
-                  >
-                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                    <span>WhatsApp</span>
-                  </a>
-                )}
+                <a
+                  href={contact.phoneTel}
+                  className="w-full sm:flex-1 min-h-[48px] rounded-full btn-3d-primary px-5 py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  <Phone className="w-4 h-4" aria-hidden="true" />
+                  <span>Call</span>
+                </a>
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:flex-1 min-h-[48px] rounded-full bg-palm text-white px-5 py-2.5 text-sm font-semibold inline-flex items-center justify-center gap-2"
+                >
+                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                  <span>WhatsApp</span>
+                </a>
                 <a
                   href="https://www.openstreetmap.org/?mlat=16.9902&mlon=73.2980#map=14/16.9902/73.2980"
                   target="_blank"
@@ -203,21 +233,35 @@ export function ContactPage() {
               Ask about group stays, directions, or local Ratnagiri tips.
             </p>
 
-            {sentId ? (
+            {sentState ? (
               <div
                 role="status"
                 className="mt-5 rounded-2xl bg-palm/10 border border-palm/25 p-5 text-palm"
               >
                 <div className="flex items-center gap-2 font-display font-bold">
-                  <CheckCircle2 className="w-5 h-5" />
-                  <span>Enquiry Sent ({sentId})</span>
+                  <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>
+                    {sentState.inquiryId
+                      ? `Enquiry Sent (${sentState.inquiryId})`
+                      : 'Enquiry Ready on WhatsApp'}
+                  </span>
                 </div>
                 <p className="mt-2 text-sm text-ink/80">
                   Thank you! Host Susmej usually replies within 6 hours.
                 </p>
+                <a
+                  href={sentState.waUrl}
+                  className="mt-4 w-full min-h-[52px] rounded-full bg-palm hover:bg-palm/90 text-white px-6 py-3 text-base font-semibold inline-flex items-center justify-center gap-2 shadow-sm"
+                >
+                  <MessageCircle className="w-5 h-5" aria-hidden="true" />
+                  <span>Send on WhatsApp</span>
+                </a>
+                <p className="mt-2.5 text-xs text-ink/75 text-center">
+                  Tap Send in WhatsApp to deliver your request to the host.
+                </p>
                 <button
                   type="button"
-                  onClick={() => setSentId(null)}
+                  onClick={() => setSentState(null)}
                   className="mt-3 min-h-[44px] text-xs font-semibold text-laterite underline cursor-pointer"
                 >
                   Send another message
@@ -326,12 +370,13 @@ export function ContactPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full min-h-[48px] rounded-full btn-3d-primary px-6 py-3 text-sm font-semibold disabled:opacity-60 cursor-pointer"
+                  className="w-full min-h-[48px] rounded-full btn-3d-primary px-6 py-3 text-sm font-semibold disabled:opacity-60 inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  {submitting ? 'Sending...' : 'Send Enquiry'}
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{submitting ? 'Sending...' : 'Send Enquiry'}</span>
                 </button>
                 <p className="text-[11px] text-ink/60 text-center">
-                  We use your details only to reply to your enquiry.
+                  Your details are saved and sent to the host on WhatsApp so they can reply to you.
                 </p>
               </form>
             )}

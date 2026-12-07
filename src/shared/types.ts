@@ -7,7 +7,6 @@ export type InquiryStatus = 'New' | 'Contacted' | 'Confirmed' | 'Cancelled' | 'S
 export type BookingStatus = 'Pending' | 'Confirmed' | 'Cancelled' | 'Completed';
 export type PaymentStatus = 'Unpaid' | 'Advance Paid' | 'Paid';
 export type ReviewStatus = 'Pending' | 'Approved' | 'Rejected';
-export type AdminRole = 'Owner';
 
 export interface Room {
   RoomID: string;
@@ -57,17 +56,6 @@ export interface PublicSettings {
   show_menu: boolean;
 }
 
-export interface AdminSettings extends PublicSettings {
-  reply_available: string;
-  reply_full: string;
-  reply_id: string;
-  [key: string]: string | boolean;
-}
-
-export interface SettingsRow {
-  Key: string;
-  Value: string;
-}
 
 export interface Review {
   ReviewID: string;
@@ -129,20 +117,6 @@ export interface BlockedDate {
   Reason: string;
 }
 
-export interface AuditLogEntry {
-  Time: string;
-  User: string;
-  Action: string;
-  RecordID: string;
-  Details: string;
-}
-
-export interface SessionUser {
-  username: string;
-  role: AdminRole;
-  name?: string;
-}
-
 export interface PublicApiEnvelope<T> {
   ok: boolean;
   data?: T;
@@ -152,34 +126,7 @@ export interface PublicApiEnvelope<T> {
   demoMode?: boolean;
 }
 
-export interface AdminOverviewData {
-  stats: {
-    newInquiries: number;
-    todaysCheckIns: number;
-    todaysCheckOuts: number;
-    pendingBookings: number;
-    monthRevenue: number;
-  };
-  needsAttention: Inquiry[];
-  inquiriesLast30Days: Array<{ date: string; count: number }>;
-  roomOccupancy: Array<{
-    roomId: string;
-    roomNumber: string;
-    name: string;
-    bookedDaysThisMonth: number;
-    totalDaysThisMonth: number;
-    occupancyPct: number;
-  }>;
-  lastUpdated: string;
-}
-
 export interface PublicConfig {
   turnstileSiteKey: string | null;
-  demoMode: boolean;
-}
-
-export interface AdminConfig {
-  configured: boolean;
-  missingEnvVars: string[];
   demoMode: boolean;
 }

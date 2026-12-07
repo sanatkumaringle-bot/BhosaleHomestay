@@ -9,17 +9,23 @@ import {
   ChevronDown,
   ChevronUp,
   MessageCircle,
-  RefreshCw,
   ShieldCheck,
   Users,
 } from 'lucide-react';
-import { publicApi } from '../../api/client';
+import { ApiClientError, publicApi } from '../../api/client';
 import { usePublicData } from '../../context/PublicDataContext';
+import {
+  buildEnquiryWhatsAppMessage,
+  buildOwnerWhatsAppUrl,
+  raceWithTimeout,
+  redirectToWhatsApp,
+  resolveOwnerContact,
+  SHEET_SAVE_REDIRECT_TIMEOUT_MS,
+} from '../../data/contact';
 import { SITE_IMAGES } from '../../data/images';
 import { useKeyboardOpen } from '../../hooks/useMobileUX';
 import type { InquirySource } from '../../shared/types';
 import {
-  buildWhatsAppUrl,
   calculateNights,
   calculateStayEstimate,
   formatINR,
@@ -44,8 +50,7 @@ const ARRIVAL_OPTIONS = [
 ];
 
 export function BookPage() {
-  const { rooms, roomsLoading, usingFallbackRooms, retryRooms, settings, unavailable, refresh } =
-    usePublicData();
+  const { rooms, roomsLoading, settings, unavailable, refresh } = usePublicData();
   const [searchParams] = useSearchParams();
   const formLoadedAt = useRef(Date.now());
   const keyboardOpen = useKeyboardOpen();
@@ -78,7 +83,12 @@ export function BookPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [confirmedInquiryId, setConfirmedInquiryId] = useState<string | null>(null);
+  const [confirmedState, setConfirmedState] = useState<{
+    inquiryId: string | null;
+    waUrl: string;
+  } | null>(null);
+
+  const contact = resolveOwnerContact(settings);
 
   // Only select a room explicitly chosen by the user (or passed via ?room= query param)
   const selectedRoom = useMemo(
@@ -148,6 +158,9 @@ export function BookPage() {
     setSubmitError(null);
     setSubmitting(true);
 
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    const trimmedEmail = email.trim();
     const combinedMessage = [
       arrivalTime ? `Est. arrival: ${arrivalTime}.` : '',
       message.trim(),
@@ -157,43 +170,79 @@ export function BookPage() {
       .slice(0, 500);
 
     try {
-      const res = await publicApi.submitInquiry({
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        message: combinedMessage,
-        type: 'Booking Request',
-        source: initialSource,
-        room: selectedRoom.RoomID,
+      const saveResult = await raceWithTimeout(
+        publicApi.submitInquiry({
+          name: trimmedName,
+          phone: trimmedPhone,
+          email: trimmedEmail,
+          message: combinedMessage,
+          type: 'Booking Request',
+          source: initialSource,
+          room: selectedRoom.RoomID,
+          checkIn,
+          checkOut,
+          guests,
+          website,
+          formLoadedAt: formLoadedAt.current,
+        }),
+        SHEET_SAVE_REDIRECT_TIMEOUT_MS,
+      );
+
+      // Preserve spam protection & server-side field validation
+      if (
+        saveResult.status === 'rejected' &&
+        saveResult.error instanceof ApiClientError &&
+        saveResult.error.status === 400
+      ) {
+        setSubmitError(saveResult.error.message);
+        return;
+      }
+
+      const refId =
+        saveResult.status === 'resolved' ? saveResult.value.data?.inquiryId || null : null;
+
+      const waMessage = buildEnquiryWhatsAppMessage({
+        kind: 'book',
+        name: trimmedName,
+        phone: trimmedPhone,
         checkIn,
         checkOut,
+        nights,
+        room: `${selectedRoom.Name} (${selectedRoom.RoomNumber})`,
+        includeRoomAnyFallback: true,
         guests,
-        website,
-        formLoadedAt: formLoadedAt.current,
+        message: combinedMessage,
+        refId: refId || undefined,
       });
-      setConfirmedInquiryId(res.data?.inquiryId || 'REQUEST-SAVED');
+      const waUrl = buildOwnerWhatsAppUrl(contact.whatsappNumber, waMessage);
+
+      setConfirmedState({ inquiryId: refId, waUrl });
       setEstimateExpanded(false);
       void refresh();
-    } catch (err) {
-      setSubmitError(
-        err instanceof Error
-          ? err.message
-          : 'Could not send your booking request. Try again or WhatsApp us.',
-      );
+      redirectToWhatsApp(waUrl);
     } finally {
       setSubmitting(false);
     }
   };
 
-  const whatsappMessage = selectedRoom
-    ? `Namaste Susmej! I just submitted a booking request at Bhosale Holiday and Stay.\nInquiry ID: ${
-        confirmedInquiryId || 'Pending'
-      }\nGuest: ${name}\nRoom: ${selectedRoom.Name} (${selectedRoom.RoomNumber})\nDates: ${checkIn} to ${checkOut} (${nights} nights)\nGuests: ${guests}`
-    : 'Namaste Susmej! I would like to confirm my stay at Bhosale Holiday and Stay.';
-
-  const whatsappUrl = settings.whatsapp
-    ? buildWhatsAppUrl(settings.whatsapp, whatsappMessage)
-    : null;
+  const fallbackWhatsappUrl = buildOwnerWhatsAppUrl(
+    contact.whatsappNumber,
+    buildEnquiryWhatsAppMessage({
+      kind: 'book',
+      name: name.trim(),
+      phone: phone.trim(),
+      checkIn,
+      checkOut,
+      nights,
+      room: selectedRoom ? `${selectedRoom.Name} (${selectedRoom.RoomNumber})` : undefined,
+      includeRoomAnyFallback: true,
+      guests,
+      message: [arrivalTime ? `Est. arrival: ${arrivalTime}.` : '', message.trim()]
+        .filter(Boolean)
+        .join(' '),
+      refId: confirmedState?.inquiryId || undefined,
+    }),
+  );
 
   const progressPct = ((step + 1) / STEPS.length) * 100;
 
@@ -219,7 +268,7 @@ export function BookPage() {
         </header>
 
         {/* Success Thank-You Screen */}
-        {confirmedInquiryId ? (
+        {confirmedState ? (
           <div className="mt-8 max-w-2xl rounded-[24px] bg-white border border-palm/25 p-6 sm:p-9 shadow-md">
             <div className="w-14 h-14 rounded-2xl bg-palm/15 text-palm flex items-center justify-center mb-4">
               <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
@@ -227,13 +276,20 @@ export function BookPage() {
             <h2 className="font-display font-extrabold text-2xl text-kokum">
               Booking Request Received
             </h2>
-            <p className="mt-2 text-sm text-ink/80">
-              Your Inquiry ID is{' '}
-              <strong className="font-mono text-laterite bg-sand/70 px-2 py-0.5 rounded">
-                {confirmedInquiryId}
-              </strong>
-              . The host usually replies within 6 hours to confirm availability.
-            </p>
+            {confirmedState.inquiryId ? (
+              <p className="mt-2 text-sm text-ink/80">
+                Your Inquiry ID is{' '}
+                <strong className="font-mono text-laterite bg-sand/70 px-2 py-0.5 rounded">
+                  {confirmedState.inquiryId}
+                </strong>
+                . The host usually replies within 6 hours to confirm availability.
+              </p>
+            ) : (
+              <p className="mt-2 text-sm text-ink/80">
+                Your booking details are ready to send on WhatsApp. The host usually replies within
+                6 hours to confirm availability.
+              </p>
+            )}
 
             <div className="mt-5 rounded-2xl bg-cream p-4 text-sm space-y-1.5">
               <div>
@@ -255,17 +311,13 @@ export function BookPage() {
             </div>
 
             <div className="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
-              {whatsappUrl && (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-palm hover:bg-palm/90 text-white px-6 py-3 text-sm font-semibold shadow-sm"
-                >
-                  <MessageCircle className="w-4 h-4" aria-hidden="true" />
-                  <span>Confirm on WhatsApp</span>
-                </a>
-              )}
+              <a
+                href={confirmedState.waUrl}
+                className="w-full sm:w-auto min-h-[52px] inline-flex items-center justify-center gap-2 rounded-full bg-palm hover:bg-palm/90 text-white px-7 py-3.5 text-base font-semibold shadow-sm"
+              >
+                <MessageCircle className="w-5 h-5" aria-hidden="true" />
+                <span>Send on WhatsApp</span>
+              </a>
               <Link
                 to="/"
                 className="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 rounded-full bg-sand text-kokum px-5 py-3 text-sm font-semibold hover:bg-sand/80"
@@ -273,6 +325,9 @@ export function BookPage() {
                 Return Home
               </Link>
             </div>
+            <p className="mt-3 text-xs text-ink/70">
+              Tap Send in WhatsApp to deliver your request to the host.
+            </p>
           </div>
         ) : (
           <>
@@ -436,27 +491,6 @@ export function BookPage() {
                       </h2>
                     </div>
 
-                    {usingFallbackRooms && (
-                      <div
-                        role="status"
-                        className="rounded-xl bg-sand/60 border border-kokum/12 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-kokum"
-                      >
-                        <span>Showing standard rooms. Final prices confirmed by host.</span>
-                        <button
-                          type="button"
-                          disabled={roomsLoading}
-                          onClick={() => void retryRooms()}
-                          className="min-h-[36px] inline-flex items-center gap-1.5 rounded-full bg-white border border-kokum/15 px-3 py-1 font-semibold text-laterite hover:bg-cream disabled:opacity-60 transition-colors cursor-pointer"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${roomsLoading ? 'animate-spin' : ''}`}
-                            aria-hidden="true"
-                          />
-                          <span>{roomsLoading ? 'Retrying…' : 'Retry'}</span>
-                        </button>
-                      </div>
-                    )}
-
                     <div className="space-y-3.5">
                       {roomsLoading && rooms.length === 0
                         ? [0, 1, 2].map((skeletonIdx) => (
@@ -602,7 +636,7 @@ export function BookPage() {
                           autoComplete="tel"
                           value={phone}
                           onChange={(e) => setPhone(e.target.value)}
-                          placeholder="10-digit mobile (e.g. 9822144567)"
+                          placeholder="10-digit Indian mobile"
                           className="w-full min-w-0 max-w-full min-h-[52px] lg:min-h-[44px] rounded-[16px] lg:rounded-xl bg-white border border-kokum/15 px-3.5 text-[16px] lg:text-sm text-ink tabular-nums"
                         />
                         {fieldErrors.phone && (
@@ -761,16 +795,12 @@ export function BookPage() {
                           <p className="text-xs text-ink/75 mt-1">
                             Try again or WhatsApp us directly for immediate help.
                           </p>
-                          {whatsappUrl && (
-                            <a
-                              href={whatsappUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs font-bold text-palm underline mt-1.5"
-                            >
-                              Message on WhatsApp
-                            </a>
-                          )}
+                          <a
+                            href={fallbackWhatsappUrl}
+                            className="inline-flex items-center gap-1 text-xs font-bold text-palm underline mt-1.5"
+                          >
+                            Message on WhatsApp
+                          </a>
                         </div>
                       </div>
                     )}
@@ -794,7 +824,8 @@ export function BookPage() {
                       </button>
                     </div>
                     <p className="text-xs text-ink/60 text-center">
-                      We use your details only to reply to your enquiry.
+                      Your details are saved and sent to the host on WhatsApp so they can reply to
+                      you.
                     </p>
                   </div>
                 )}

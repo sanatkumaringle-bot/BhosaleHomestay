@@ -5,37 +5,8 @@
       "maxDuration": 15
     }
   },
-  "headers": [
-    {
-      "source": "/admin",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
-      ]
-    },
-    {
-      "source": "/admin/(.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
-      ]
-    },
-    {
-      "source": "/api/admin",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store" }
-      ]
-    },
-    {
-      "source": "/api/admin/(.*)",
-      "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
-        { "key": "Cache-Control", "value": "no-store" }
-      ]
-    }
-  ],
   "rewrites": [
     { "source": "/api/public/(.*)", "destination": "/api/public?__path=$1" },
-    { "source": "/api/admin/(.*)", "destination": "/api/admin?__path=$1" },
     { "source": "/api", "destination": "/api/not-found" },
     { "source": "/api/(.*)", "destination": "/api/not-found" },
     { "source": "/((?!api(?:/|$)).*)", "destination": "/index.html" }
