@@ -1,10 +1,13 @@
 import type {
+  PlatformListing,
   PublicSettings,
+  RawPlatformRow,
   RawRoomRow,
   Review,
   Room,
   UnavailableSlot,
 } from '../../src/shared/types.js';
+import { FALLBACK_PLATFORMS, normalizePlatformRow } from '../../src/shared/platforms.js';
 import { normalizeRoomRow, parseBoolean, parseNumber } from '../../src/shared/validation.js';
 import { demoStore, FALLBACK_PUBLIC_SETTINGS, FALLBACK_ROOMS } from './demoStore.js';
 import { getEnvValue, getMissingEnvVars, isDemoMode, PUBLIC_REQUIRED_ENV_VARS } from './env.js';
@@ -56,7 +59,9 @@ async function callAppsScript<T>(
   url: string,
   actionLabel: string,
   body?: Record<string, unknown>,
+  options?: { silent?: boolean },
 ): Promise<T> {
+  const silent = Boolean(options?.silent);
   let lastReason = 'SHEET_NETWORK_ERROR';
   let lastError: unknown;
 
@@ -83,7 +88,7 @@ async function callAppsScript<T>(
           res.status === 401 || res.status === 403
             ? 'SHEET_UNAUTHORIZED'
             : `SHEET_HTTP_${res.status}`;
-        logSheetFailure(actionLabel, code);
+        if (!silent) logSheetFailure(actionLabel, code);
         throw new AppsScriptError(
           'Could not reach the Sheet right now. Please try again.',
           502,
@@ -97,7 +102,7 @@ async function callAppsScript<T>(
       try {
         parsed = JSON.parse(text) as AppsScriptResponse<T>;
       } catch {
-        logSheetFailure(actionLabel, 'SHEET_PARSE_ERROR');
+        if (!silent) logSheetFailure(actionLabel, 'SHEET_PARSE_ERROR');
         throw new AppsScriptError(
           'Received an unexpected response from the Sheet.',
           502,
@@ -109,7 +114,7 @@ async function callAppsScript<T>(
       if (!parsed.ok) {
         const rawErr = String(parsed.error || 'Operation failed.');
         if (rawErr.toUpperCase().startsWith('CONFLICT')) {
-          logSheetFailure(actionLabel, 'SHEET_CONFLICT');
+          if (!silent) logSheetFailure(actionLabel, 'SHEET_CONFLICT');
           throw new AppsScriptError(
             'Someone else changed this record. Reloading the latest details so you can retry.',
             409,
@@ -118,7 +123,7 @@ async function callAppsScript<T>(
           );
         }
         if (rawErr.toLowerCase().includes('unauthorized')) {
-          logSheetFailure(actionLabel, 'SHEET_UNAUTHORIZED');
+          if (!silent) logSheetFailure(actionLabel, 'SHEET_UNAUTHORIZED');
           throw new AppsScriptError(
             'Sheet authentication failed. Check server secrets.',
             502,
@@ -126,7 +131,7 @@ async function callAppsScript<T>(
             'SHEET_UNAUTHORIZED',
           );
         }
-        logSheetFailure(actionLabel, 'SHEET_ERROR');
+        if (!silent) logSheetFailure(actionLabel, 'SHEET_ERROR');
         throw new AppsScriptError(rawErr, 400, false, 'SHEET_ERROR');
       }
 
@@ -134,7 +139,7 @@ async function callAppsScript<T>(
         return parsed.data as T;
       }
       const record = parsed as unknown as Record<string, unknown>;
-      for (const altKey of ['rooms', 'settings', 'reviews', 'unavailable', 'rows', 'items']) {
+      for (const altKey of ['rooms', 'platforms', 'settings', 'reviews', 'unavailable', 'rows', 'items']) {
         if (record[altKey] !== undefined) {
           return record[altKey] as T;
         }
@@ -151,7 +156,7 @@ async function callAppsScript<T>(
     }
   }
 
-  logSheetFailure(actionLabel, lastReason);
+  if (!silent) logSheetFailure(actionLabel, lastReason);
   throw new AppsScriptError(
     lastError instanceof Error && lastError.name === 'AbortError'
       ? 'The Sheet took too long to respond. Please try again.'
@@ -259,12 +264,13 @@ function requirePublicSheetEnv(): { url: string; secret: string } {
 
 
 async function fetchPublicAction<T>(
-  action: 'rooms' | 'settings' | 'reviews' | 'unavailable',
+  action: 'rooms' | 'platforms' | 'settings' | 'reviews' | 'unavailable',
   transform: (raw: unknown) => T,
+  options?: { silent?: boolean },
 ): Promise<T> {
   const { url: baseUrl, secret } = requirePublicSheetEnv();
   const url = `${baseUrl}?action=${encodeURIComponent(action)}&secret=${encodeURIComponent(secret)}`;
-  const raw = await callAppsScript<unknown>('GET', url, `public:${action}`);
+  const raw = await callAppsScript<unknown>('GET', url, `public:${action}`, undefined, options);
   return transform(raw);
 }
 
@@ -295,6 +301,51 @@ export async function getPublicRooms() {
     if (err instanceof AppsScriptError && err.reasonCode === 'NOT_CONFIGURED') throw err;
     return {
       data: FALLBACK_ROOMS,
+      stale: true,
+      demoMode: false,
+    };
+  }
+}
+
+export async function getPublicPlatforms(): Promise<{
+  data: PlatformListing[];
+  stale: boolean;
+  demoMode: boolean;
+}> {
+  if (isDemoMode()) {
+    return { data: demoStore.getActivePlatforms(), stale: false, demoMode: true };
+  }
+  if (getMissingEnvVars(PUBLIC_REQUIRED_ENV_VARS).length > 0) {
+    return { data: FALLBACK_PLATFORMS, stale: true, demoMode: false };
+  }
+  try {
+    const platforms = await fetchPublicAction(
+      'platforms',
+      (raw) => {
+        const list = extractArrayPayload(raw);
+        if (!list) {
+          throw new AppsScriptError('Platforms list from Sheet is empty.', 502, false, 'SHEET_EMPTY');
+        }
+        const activePlatforms = (list as RawPlatformRow[])
+          .map(normalizePlatformRow)
+          .filter((p) => Boolean(p.Platform && p.URL) && p.Active)
+          .sort((a, b) => a.Rank - b.Rank);
+        if (activePlatforms.length === 0) {
+          throw new AppsScriptError(
+            'No active platforms found in Sheet.',
+            502,
+            false,
+            'SHEET_EMPTY',
+          );
+        }
+        return activePlatforms;
+      },
+      { silent: true },
+    );
+    return { data: platforms, stale: false, demoMode: false };
+  } catch {
+    return {
+      data: FALLBACK_PLATFORMS,
       stale: true,
       demoMode: false,
     };

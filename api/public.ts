@@ -6,6 +6,7 @@ import {
 } from '../src/shared/validation.js';
 import {
   AppsScriptError,
+  getPublicPlatforms,
   getPublicReviews,
   getPublicRooms,
   getPublicSettings,
@@ -110,6 +111,21 @@ async function handlePublic(req: ApiRequest, res: ApiResponse): Promise<void> {
       sendJson(res, 200, { ok: true, ...result }, { 'Cache-Control': PUBLIC_CACHE_HEADER });
     } catch (err) {
       sendAppsScriptError(res, err, 'Could not load rooms.');
+    }
+    return;
+  }
+
+  // --- GET /api/public/platforms ---
+  if (subpath === 'platforms') {
+    if (method !== 'GET') {
+      sendJson(res, 405, { ok: false, error: 'Method not allowed.' }, { 'Cache-Control': NO_STORE_HEADER });
+      return;
+    }
+    try {
+      const result = await getPublicPlatforms();
+      sendJson(res, 200, { ok: true, ...result }, { 'Cache-Control': PUBLIC_CACHE_HEADER });
+    } catch (err) {
+      sendAppsScriptError(res, err, 'Could not load platforms.');
     }
     return;
   }

@@ -25,7 +25,6 @@ export const PROPERTY_FACTS = {
     name: 'Susmej',
     hostingSince: '2026',
     languages: 'English, Hindi, Marathi',
-    replyTime: 'Replies within 6 hours',
     verified: true,
   },
 } as const;
@@ -189,7 +188,7 @@ export const HOUSE_RULES = [
 export const PLAN_FAQS = [
   {
     q: 'How do I confirm my reservation?',
-    a: 'Submit a booking request on our Book page. Host Susmej checks availability and confirms with you within 6 hours via WhatsApp or phone.',
+    a: 'Submit a booking request on our Book page. Host Susmej checks availability and confirms with you via WhatsApp or phone.',
   },
   {
     q: 'Do you offer parking for cars and motorbikes?',

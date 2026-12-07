@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { CheckCircle2, Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
+import { CheckCircle2, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { ApiClientError, publicApi } from '../../api/client';
 import { usePublicData } from '../../context/PublicDataContext';
 import {
@@ -10,7 +10,6 @@ import {
   resolveOwnerContact,
   SHEET_SAVE_REDIRECT_TIMEOUT_MS,
 } from '../../data/contact';
-import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { validateInquiryPayload } from '../../shared/validation';
 import { SeoHead } from '../../components/public/SeoHead';
 
@@ -123,10 +122,6 @@ export function ContactPage() {
           <h1 className="mt-2 text-fluid-h1 font-display font-extrabold text-kokum">
             Contact Host Susmej
           </h1>
-          <p className="mt-2 text-base text-ink/80 inline-flex items-center gap-2">
-            <Clock className="w-4 h-4 text-palm" aria-hidden="true" />
-            <span>Host {PROPERTY_FACTS.host.replyTime.toLowerCase()}.</span>
-          </p>
         </header>
 
         <div className="mt-8 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-8 items-start">
@@ -247,7 +242,7 @@ export function ContactPage() {
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-ink/80">
-                  Thank you! Host Susmej usually replies within 6 hours.
+                  Thank you! Your enquiry has been received by host Susmej.
                 </p>
                 <a
                   href={sentState.waUrl}

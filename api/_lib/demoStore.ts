@@ -2,6 +2,7 @@ import type {
   BlockedDate,
   Booking,
   Inquiry,
+  PlatformListing,
   PublicSettings,
   Review,
   Room,
@@ -14,6 +15,7 @@ import {
   hasDateConflict,
 } from '../../src/shared/validation.js';
 import { FALLBACK_ROOMS } from '../../src/shared/fallbackRooms.js';
+import { FALLBACK_PLATFORMS } from '../../src/shared/platforms.js';
 
 export { FALLBACK_ROOMS };
 
@@ -132,6 +134,10 @@ class DemoStore {
     return this.rooms
       .filter((r) => r.Active)
       .sort((a, b) => a.SortOrder - b.SortOrder);
+  }
+
+  getActivePlatforms(): PlatformListing[] {
+    return FALLBACK_PLATFORMS.map((p) => ({ ...p }));
   }
 
   getApprovedReviews(): Review[] {

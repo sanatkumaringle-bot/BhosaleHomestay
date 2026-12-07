@@ -26,6 +26,16 @@ import {
   OWNER_WHATSAPP,
   resolveOwnerContact,
 } from '../data/contact';
+import {
+  buildPlatformBookingUrl,
+  FALLBACK_PLATFORMS,
+  findBestPlatformTotal,
+  formatCheckedDate,
+  formatPlatformRating,
+  hasFreshPlatformPrice,
+  normalizePlatformRow,
+  sortPlatforms,
+} from './platforms';
 
 test('Indian mobile phone normalization and validation', () => {
   assert.equal(normalizeIndianPhone('+91 98221-44567'), '9822144567');
@@ -251,4 +261,142 @@ test('WhatsApp enquiry message format, optional lines, and 900-char limit', () =
   assert.ok(longMsg.endsWith('Ref: INQ-20261201-999'));
   assert.ok(longMsg.includes('…\nRef: INQ-20261201-999'));
 });
+
+test('Platform normalization, freshness (>14 days), sorting, and date-aware URLs', () => {
+  const today = '2026-12-08';
+
+  const booking = normalizePlatformRow({
+    Platform: 'Booking.com',
+    Rank: '1',
+    Rating: '8.4',
+    Reviews: '120',
+    Price: '1,350',
+    Taxes: '180',
+    PriceUpdated: '2026-12-05',
+    URL: FALLBACK_PLATFORMS[0].URL,
+    Active: 'TRUE',
+  });
+  const mmt = normalizePlatformRow({
+    Platform: 'MakeMyTrip',
+    Rank: '2',
+    Rating: '4.3',
+    Reviews: '85',
+    Price: '1150',
+    Taxes: '140',
+    PriceUpdated: '2026-12-07T00:00:00.000Z',
+    URL: FALLBACK_PLATFORMS[1].URL,
+    Active: true,
+  });
+  const agodaStale = normalizePlatformRow({
+    Platform: 'Agoda',
+    Rank: '3',
+    Rating: '8.6',
+    Reviews: '40',
+    Price: '999',
+    Taxes: '100',
+    PriceUpdated: '2026-11-20', // 18 days old -> stale!
+    URL: FALLBACK_PLATFORMS[2].URL,
+    Active: true,
+  });
+  const goibiboNoPrice = normalizePlatformRow({
+    Platform: 'Goibibo',
+    Rank: '4',
+    Rating: '',
+    Reviews: '',
+    Price: '',
+    Taxes: '',
+    PriceUpdated: '',
+    URL: FALLBACK_PLATFORMS[3].URL,
+    Active: true,
+  });
+  const tripAdvisor = normalizePlatformRow({
+    Platform: 'TripAdvisor',
+    Rank: '6',
+    Rating: '4.5',
+    Reviews: '32',
+    Price: '1000', // must NEVER be shown for TripAdvisor
+    Taxes: '100',
+    PriceUpdated: '2026-12-08',
+    URL: FALLBACK_PLATFORMS[5].URL,
+    Active: true,
+  });
+
+  assert.equal(booking.Price, 1350);
+  assert.equal(booking.Taxes, 180);
+  assert.equal(booking.Rating, 8.4);
+  assert.equal(booking.Reviews, 120);
+  assert.equal(mmt.PriceUpdated, '2026-12-07');
+  assert.equal(formatCheckedDate('2026-12-05'), '5 Dec');
+  assert.equal(formatPlatformRating(booking.Rating, booking.Reviews), '8.4 · 120 reviews');
+  assert.equal(formatPlatformRating(null, 50), null);
+
+  assert.equal(hasFreshPlatformPrice(booking, today), true);
+  assert.equal(hasFreshPlatformPrice(mmt, today), true);
+  assert.equal(hasFreshPlatformPrice(agodaStale, today), false);
+  assert.equal(hasFreshPlatformPrice(goibiboNoPrice, today), false);
+  assert.equal(hasFreshPlatformPrice(tripAdvisor, today), false);
+
+  const list = [tripAdvisor, goibiboNoPrice, agodaStale, mmt, booking];
+  assert.equal(findBestPlatformTotal(list, today), 1290); // MMT 1150 + 140
+
+  assert.deepEqual(
+    sortPlatforms(list, 'popular', today).map((p) => p.Platform),
+    ['Booking.com', 'MakeMyTrip', 'Agoda', 'Goibibo', 'TripAdvisor'],
+  );
+  assert.deepEqual(
+    sortPlatforms(list, 'lowest', today).map((p) => p.Platform),
+    ['MakeMyTrip', 'Booking.com', 'Agoda', 'Goibibo', 'TripAdvisor'],
+  );
+  assert.deepEqual(
+    sortPlatforms(list, 'rated', today).map((p) => p.Platform),
+    ['Agoda', 'Booking.com', 'TripAdvisor', 'MakeMyTrip', 'Goibibo'],
+  );
+
+  // Plain URLs when no dates chosen
+  assert.equal(
+    buildPlatformBookingUrl('Booking.com', FALLBACK_PLATFORMS[0].URL, null),
+    FALLBACK_PLATFORMS[0].URL,
+  );
+
+  const stay = { checkIn: '2026-12-15', checkOut: '2026-12-18', guests: 3 };
+  const bookingUrl = new URL(buildPlatformBookingUrl('Booking.com', FALLBACK_PLATFORMS[0].URL, stay));
+  assert.equal(bookingUrl.searchParams.get('checkin'), '2026-12-15');
+  assert.equal(bookingUrl.searchParams.get('checkout'), '2026-12-18');
+  assert.equal(bookingUrl.searchParams.get('group_adults'), '3');
+  assert.equal(bookingUrl.searchParams.get('group_children'), '0');
+  assert.equal(bookingUrl.searchParams.get('no_rooms'), '1');
+
+  const mmtUrl = new URL(buildPlatformBookingUrl('MakeMyTrip', FALLBACK_PLATFORMS[1].URL, stay));
+  assert.equal(mmtUrl.searchParams.get('checkin'), '12152026');
+  assert.equal(mmtUrl.searchParams.get('checkout'), '12182026');
+  assert.equal(mmtUrl.searchParams.get('roomCount'), '1');
+  assert.equal(mmtUrl.searchParams.get('totalGuestCount'), '3');
+  assert.equal(mmtUrl.searchParams.get('roomStayQualifier'), '3e0e');
+
+  const agodaUrl = new URL(buildPlatformBookingUrl('Agoda', FALLBACK_PLATFORMS[2].URL, stay));
+  assert.equal(agodaUrl.searchParams.get('checkIn'), '2026-12-15');
+  assert.equal(agodaUrl.searchParams.get('los'), '3');
+  assert.equal(agodaUrl.searchParams.get('adults'), '3');
+  assert.equal(agodaUrl.searchParams.get('children'), '0');
+  assert.equal(agodaUrl.searchParams.get('rooms'), '1');
+
+  const goibiboUrl = new URL(buildPlatformBookingUrl('Goibibo', FALLBACK_PLATFORMS[3].URL, stay));
+  assert.equal(goibiboUrl.searchParams.get('checkin'), '20261215');
+  assert.equal(goibiboUrl.searchParams.get('checkout'), '20261218');
+  assert.equal(goibiboUrl.searchParams.get('roomString'), '1-3-0');
+
+  const ixigoUrl = new URL(buildPlatformBookingUrl('ixigo', FALLBACK_PLATFORMS[4].URL, stay));
+  assert.equal(ixigoUrl.searchParams.get('checkinDate'), '15122026');
+  assert.equal(ixigoUrl.searchParams.get('checkoutDate'), '18122026');
+  assert.equal(ixigoUrl.searchParams.get('adultCount'), '3');
+  assert.equal(ixigoUrl.searchParams.get('roomCount'), '1');
+  assert.equal(ixigoUrl.searchParams.get('childCount'), '0');
+
+  // TripAdvisor: no dates ever added
+  assert.equal(
+    buildPlatformBookingUrl('TripAdvisor', FALLBACK_PLATFORMS[5].URL, stay),
+    FALLBACK_PLATFORMS[5].URL,
+  );
+});
+
 

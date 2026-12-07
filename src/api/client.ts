@@ -1,4 +1,5 @@
 import type {
+  PlatformListing,
   PublicApiEnvelope,
   PublicConfig,
   PublicSettings,
@@ -88,6 +89,8 @@ async function requestJson<T>(
 export const publicApi = {
   getConfig: () => requestJson<PublicConfig>('/api/public/config'),
   getRooms: (signal?: AbortSignal) => requestJson<Room[]>('/api/public/rooms', { signal }),
+  getPlatforms: (signal?: AbortSignal) =>
+    requestJson<PlatformListing[]>('/api/public/platforms', { signal }),
   getSettings: () => requestJson<PublicSettings>('/api/public/settings'),
   getReviews: () => requestJson<Review[]>('/api/public/reviews'),
   getUnavailable: () => requestJson<UnavailableSlot[]>('/api/public/unavailable'),

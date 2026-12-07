@@ -30,7 +30,7 @@ const GUEST_OPTIONS = Array.from({ length: 10 }, (_, idx) => {
 });
 
 export function HomePage() {
-  const { rooms, settings, reviews, loading } = usePublicData();
+  const { rooms, settings, reviews, loading, setSelectedStay } = usePublicData();
   const contact = resolveOwnerContact(settings);
   const navigate = useNavigate();
   const heroRef = useRef<HTMLElement>(null);
@@ -90,8 +90,12 @@ export function HomePage() {
 
   const handleCheckInChange = (val: string) => {
     setCheckIn(val);
+    const nextCheckOut = val && (!checkOut || val >= checkOut) ? addDaysIso(val, 1) : checkOut;
     if (val && (!checkOut || val >= checkOut)) {
-      setCheckOut(addDaysIso(val, 1));
+      setCheckOut(nextCheckOut);
+    }
+    if (val && nextCheckOut) {
+      setSelectedStay({ checkIn: val, checkOut: nextCheckOut, guests });
     }
   };
 
@@ -102,6 +106,9 @@ export function HomePage() {
     const safeCheckOut = checkIn && (!checkOut || checkOut <= checkIn)
       ? addDaysIso(checkIn, 1)
       : checkOut;
+    if (checkIn && safeCheckOut) {
+      setSelectedStay({ checkIn, checkOut: safeCheckOut, guests });
+    }
     const params = new URLSearchParams();
     if (checkIn) params.set('checkIn', checkIn);
     if (safeCheckOut) params.set('checkOut', safeCheckOut);
@@ -284,7 +291,12 @@ export function HomePage() {
                   value={checkOut}
                   min={checkIn ? addDaysIso(checkIn, 1) : addDaysIso(today, 1)}
                   required
-                  onChange={setCheckOut}
+                  onChange={(val) => {
+                    setCheckOut(val);
+                    if (checkIn && val && val > checkIn) {
+                      setSelectedStay({ checkIn, checkOut: val, guests });
+                    }
+                  }}
                 />
               </div>
 
@@ -301,7 +313,13 @@ export function HomePage() {
               label="Guests"
               icon={<Users className="w-3.5 h-3.5 text-laterite shrink-0" aria-hidden="true" />}
               value={String(guests)}
-              onChange={(val) => setGuests(Number(val) || 2)}
+              onChange={(val) => {
+                const nextGuests = Number(val) || 2;
+                setGuests(nextGuests);
+                if (checkIn && checkOut && checkOut > checkIn) {
+                  setSelectedStay({ checkIn, checkOut, guests: nextGuests });
+                }
+              }}
               options={GUEST_OPTIONS}
             />
 
@@ -335,7 +353,7 @@ export function HomePage() {
                 </span>
               ) : null}
             </span>
-            <span>Direct booking request · Host replies within 6 hours</span>
+            <span>Direct booking request</span>
           </p>
         </form>
       </section>

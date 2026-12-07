@@ -7,6 +7,7 @@ import { SITE_IMAGES } from '../../data/images';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { formatINR } from '../../shared/validation';
 import { AmenityItem } from '../../components/public/AmenityBadge';
+import { ComparePricesSection } from '../../components/public/ComparePricesSection';
 import { CoverflowCarousel } from '../../components/public/CoverflowCarousel';
 import { SafeImage } from '../../components/public/SafeImage';
 import { SeoHead } from '../../components/public/SeoHead';
@@ -191,6 +192,12 @@ export function RoomDetailPage() {
             </a>
           </aside>
         </div>
+
+        {/* Compare prices across booking platforms */}
+        <ComparePricesSection
+          roomId={room.RoomID}
+          roomLabel={`${room.Name} (${room.RoomNumber})`}
+        />
 
         {/* Other Rooms Row */}
         {otherRooms.length > 0 && (

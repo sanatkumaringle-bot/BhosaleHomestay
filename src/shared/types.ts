@@ -130,3 +130,34 @@ export interface PublicConfig {
   turnstileSiteKey: string | null;
   demoMode: boolean;
 }
+
+export interface PlatformListing {
+  Platform: string;
+  Rank: number;
+  Rating: number | null;
+  Reviews: number | null;
+  Price: number | null;
+  Taxes: number | null;
+  PriceUpdated: string; // yyyy-MM-dd or empty
+  URL: string;
+  Active: boolean;
+}
+
+export interface RawPlatformRow {
+  Platform?: string;
+  Rank?: string | number;
+  Rating?: string | number | null;
+  Reviews?: string | number | null;
+  Price?: string | number | null;
+  Taxes?: string | number | null;
+  PriceUpdated?: string | Date | null;
+  URL?: string;
+  Active?: boolean | string;
+}
+
+export interface SelectedStayParams {
+  checkIn: string;
+  checkOut: string;
+  guests: number;
+}
+

@@ -7,6 +7,7 @@ import { SITE_IMAGES } from '../../data/images';
 import { PROPERTY_FACTS } from '../../data/siteFacts';
 import { formatINR } from '../../shared/validation';
 import { AmenityItem } from '../../components/public/AmenityBadge';
+import { ComparePricesSection } from '../../components/public/ComparePricesSection';
 import { SafeImage } from '../../components/public/SafeImage';
 import { ScrollReveal } from '../../components/public/ScrollReveal';
 import { SeoHead } from '../../components/public/SeoHead';
@@ -247,6 +248,9 @@ export function RoomsPage() {
             })}
           </div>
         )}
+
+        {/* Compare prices across booking platforms */}
+        <ComparePricesSection />
 
         {/* Teaser to Plan Your Stay (rules live on /plan only) */}
         <div className="mt-8 rounded-[20px] bg-sand/55 border border-kokum/10 px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-sm">

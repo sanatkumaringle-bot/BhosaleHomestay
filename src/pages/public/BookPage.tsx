@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -50,7 +50,7 @@ const ARRIVAL_OPTIONS = [
 ];
 
 export function BookPage() {
-  const { rooms, roomsLoading, settings, unavailable, refresh } = usePublicData();
+  const { rooms, roomsLoading, settings, unavailable, refresh, setSelectedStay } = usePublicData();
   const [searchParams] = useSearchParams();
   const formLoadedAt = useRef(Date.now());
   const keyboardOpen = useKeyboardOpen();
@@ -97,6 +97,12 @@ export function BookPage() {
   );
 
   const nights = calculateNights(checkIn, checkOut);
+
+  useEffect(() => {
+    if (checkIn && checkOut && nights > 0) {
+      setSelectedStay({ checkIn, checkOut, guests });
+    }
+  }, [checkIn, checkOut, guests, nights, setSelectedStay]);
   const estimate = selectedRoom
     ? calculateStayEstimate(selectedRoom.OfferPrice, selectedRoom.Taxes, nights)
     : { nights: 0, roomTotal: 0, taxesTotal: 0, total: 0 };
@@ -263,7 +269,7 @@ export function BookPage() {
             Request Your Stay
           </h1>
           <p className="mt-2 text-sm sm:text-base text-ink/80">
-            Send a booking request directly to host Susmej. Confirmation is sent within 6 hours.
+            Send a booking request directly to host Susmej.
           </p>
         </header>
 
@@ -282,12 +288,12 @@ export function BookPage() {
                 <strong className="font-mono text-laterite bg-sand/70 px-2 py-0.5 rounded">
                   {confirmedState.inquiryId}
                 </strong>
-                . The host usually replies within 6 hours to confirm availability.
+                . Host Susmej will confirm availability with you.
               </p>
             ) : (
               <p className="mt-2 text-sm text-ink/80">
-                Your booking details are ready to send on WhatsApp. The host usually replies within
-                6 hours to confirm availability.
+                Your booking details are ready to send on WhatsApp. Host Susmej will confirm
+                availability with you.
               </p>
             )}
 

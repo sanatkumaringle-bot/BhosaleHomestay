@@ -2,7 +2,6 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
-  Clock,
   Compass,
   HeartHandshake,
   Languages,
@@ -54,10 +53,6 @@ export function AboutPage() {
                 <p className="flex items-center gap-2.5">
                   <Languages className="w-4 h-4 text-laterite shrink-0" aria-hidden="true" />
                   <span>Speaks {PROPERTY_FACTS.host.languages}</span>
-                </p>
-                <p className="flex items-center gap-2.5">
-                  <Clock className="w-4 h-4 text-sea shrink-0" aria-hidden="true" />
-                  <span>{PROPERTY_FACTS.host.replyTime}</span>
                 </p>
               </div>
 

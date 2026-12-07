@@ -517,7 +517,7 @@ export function PublicLayout() {
                 {contact.phoneDisplay}
               </a>
               <p className="mt-1 text-xs text-cream/65">
-                Ratnagiri, Maharashtra · {PROPERTY_FACTS.host.replyTime}
+                Ratnagiri, Maharashtra
               </p>
             </div>
           </div>
